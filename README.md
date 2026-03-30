@@ -1,6 +1,6 @@
-# WWS — Wonder Woman School API
+# WWS — Wonder Woman API
 
-A production-grade online learning platform backend built with NestJS, GraphQL, TypeORM, and BullMQ.
+Wonder Woman learning platform backend built with NestJS, GraphQL, TypeORM, and BullMQ.
 
 > API: `http://localhost:4000`
 > GraphQL Playground: `http://localhost:4000/graphql`

@@ -1,4 +1,4 @@
-# compiled output
+# Compiled output
 /dist
 /node_modules
 /build
@@ -12,8 +12,9 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
-# OS
+# OS files
 .DS_Store
+Thumbs.db
 
 # Tests
 /coverage
@@ -26,10 +27,7 @@ lerna-debug.log*
 .c9/
 *.launch
 .settings/
-*.sublime-workspace
-
-# IDE - VSCode
-.vscode/*
+/.vscode/*
 !.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
@@ -42,7 +40,7 @@ lerna-debug.log*
 .env.production.local
 .env.local
 
-# temp directory
+# Temp directories
 .temp
 .tmp
 
@@ -52,5 +50,14 @@ pids
 *.seed
 *.pid.lock
 
-# Diagnostic reports (https://nodejs.org/api/report.html)
+# Docker
+Dockerfile
+.dockerignore
+docker-compose.yml
+docker-entrypoint.sh
+
+# Diagnostic reports (Node.js)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# TypeScript
+tsconfig.build.json
