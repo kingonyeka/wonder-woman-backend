@@ -9,7 +9,7 @@ import {
   CreateAdminInput,
   AuthResponse,
   MessageResponse,
-} from './dto/auth.dto';
+} from "../../dto/auth.dto"
 
 
 

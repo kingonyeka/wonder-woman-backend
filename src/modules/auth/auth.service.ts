@@ -20,11 +20,14 @@ import {
   CreateAdminInput,
   AuthResponse,
   MessageResponse,
-} from './dto/auth.dto';
-import { MailService } from '../mail/mail.service'; // you already have this
+} from '../../dto/auth.dto';
+
+
 
 import { AuthProvider, User, UserRole } from '../users/entities/user.entity';
 import { GoogleProfile } from './strategies/google.strategy';
+import { MailService } from 'src/infrastructure/mail/mail.service';
+import { from } from 'rxjs';
 
 @Injectable()
 export class AuthService {
@@ -124,7 +127,7 @@ export class AuthService {
       throw new BadRequestException('Invalid verification token');
     }
 
-    if (new Date() > user.emailVerificationExpires) {
+    if (!user.emailVerificationExpires || new Date() > user.emailVerificationExpires) {
       throw new BadRequestException(
         'Verification token has expired. Please request a new one.',
       );
@@ -188,51 +191,91 @@ export class AuthService {
    *
    * For users: role defaults to USER
    */
-  async handleGoogleAuth(
-    profile: GoogleProfile,
-    role: UserRole = UserRole.USER,
-  ): Promise<AuthResponse> {
-    let user = await this.userRepo.findOne({
-      where: [
-        { googleId: profile.googleId },
-        { email: profile.email },
-      ],
-    });
+//   async handleGoogleAuth(
+//     profile: GoogleProfile,
+//     role: UserRole = UserRole.USER,
+//   ): Promise<AuthResponse> {
+//     let user = await this.userRepo.findOne({
+//       where: [
+//         { googleId: profile.googleId },
+//         { email: profile.email },
+//       ],
+//     });
 
-    if (user) {
-      // Existing user — link Google ID if they previously registered locally
-      if (!user.googleId) {
-        user.googleId = profile.googleId;
-        user.provider = AuthProvider.GOOGLE;
-        await this.userRepo.save(user);
-      }
+//     if (user) {
+//       // Existing user — link Google ID if they previously registered locally
+//       if (!user.googleId) {
+//         user.googleId = profile.googleId;
+//         user.provider = AuthProvider.GOOGLE;
+//         await this.userRepo.save(user);
+//       }
 
-      if (!user.isActive) {
-        throw new ForbiddenException('Your account has been deactivated');
-      }
-    } else {
-      // New user — create account (Google emails are pre-verified)
-      user = this.userRepo.create({
-        googleId: profile.googleId,
-        email: profile.email,
-        firstName: profile.firstName,
-        lastName: profile.lastName,
-        avatar: profile.avatar,
-        role,
-        provider: AuthProvider.GOOGLE,
-        isEmailVerified: true, // Google guarantees email ownership
-      });
-      await this.userRepo.save(user);
-    }
+//       if (!user.isActive) {
+//         throw new ForbiddenException('Your account has been deactivated');
+//       }
+//     } else {
+//       // New user — create account (Google emails are pre-verified)
+//       user = this.userRepo.create({
+//         email: profile.email,
+//         firstName: profile.firstName,
+//         lastName: profile.lastName,
+//         avatar: profile.avatar,
+//         role,
+//         provider: AuthProvider.GOOGLE,
+//         isEmailVerified: true, // Google guarantees email ownership
+//       });
+//       user.googleId = profile.googleId;
+//       await this.userRepo.save(user);
+//     }
 
-    return {
-      accessToken: this.signAccessToken(user),
-      user,
-    };
-  }
+//     return {
+//       accessToken: this.signAccessToken(user),
+//       user,
+//     };
+//   }
 
   // ─── Forgot Password ──────────────────────────────────────────────────────────
 
+  async handleGoogleAuth(
+  profile: GoogleProfile,
+  role: UserRole = UserRole.USER,
+): Promise<AuthResponse> {
+  let user: User | null = await this.userRepo.findOne({
+    where: [
+      { googleId: profile.googleId },
+      { email: profile.email },
+    ],
+  });
+
+  if (user) {
+    if (!user.googleId) {
+      user.googleId = profile.googleId;
+      user.provider = AuthProvider.GOOGLE;
+      await this.userRepo.save(user);
+    }
+
+    if (!user.isActive) {
+      throw new ForbiddenException('Your account has been deactivated');
+    }
+  } else {
+    user = this.userRepo.create({
+      email: profile.email,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      avatar: profile.avatar,
+      role,
+      provider: AuthProvider.GOOGLE,
+      isEmailVerified: true,
+    });
+    user.googleId = profile.googleId;
+    await this.userRepo.save(user);
+  }
+
+  return {
+    accessToken: this.signAccessToken(user),
+    user,
+  };
+}
   async forgotPassword(input: ForgotPasswordInput): Promise<MessageResponse> {
     const user = await this.findByEmail(input.email);
 
@@ -274,7 +317,7 @@ export class AuthService {
       throw new BadRequestException('Invalid or expired password reset token');
     }
 
-    if (new Date() > user.passwordResetExpires) {
+    if (!user.passwordResetExpires || new Date() > user.passwordResetExpires) {
       throw new BadRequestException(
         'Password reset token has expired. Please request a new one.',
       );

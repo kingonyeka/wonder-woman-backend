@@ -8,7 +8,7 @@ export interface GoogleProfile {
   email: string;
   firstName: string;
   lastName: string;
-  avatar: string | null;
+  avatar: string | undefined;
 }
 
 @Injectable()
@@ -17,7 +17,6 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     super({
       clientID: config.get<string>('GOOGLE_CLIENT_ID'),
       clientSecret: config.get<string>('GOOGLE_CLIENT_SECRET'),
-      // This MUST match what's registered in Google Cloud Console
       callbackURL: config.get<string>('GOOGLE_CALLBACK_URL'),
       scope: ['email', 'profile'],
     } as any);
@@ -40,7 +39,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
       email: emails?.[0]?.value ?? '',
       firstName: name?.givenName ?? '',
       lastName: name?.familyName ?? '',
-      avatar: photos?.[0]?.value ?? null,
+      avatar: photos?.[0]?.value ?? undefined,
     };
 
     done(null, googleProfile);

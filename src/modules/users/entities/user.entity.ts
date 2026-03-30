@@ -84,17 +84,17 @@ export class User {
   @Column({ default: false })
   isEmailVerified: boolean;
 
-  @Column({ nullable: true })
-  emailVerificationToken: string;
+ @Column({ nullable: true, type: 'varchar' })
+emailVerificationToken: string | null;
 
-  @Column({ nullable: true })
-  emailVerificationExpires: Date;
+@Column({ nullable: true, type: 'timestamptz' })
+emailVerificationExpires: Date | null;
 
-  @Column({ nullable: true })
-  passwordResetToken: string;
+@Column({ nullable: true, type: 'varchar' })
+passwordResetToken: string | null;
 
-  @Column({ nullable: true })
-  passwordResetExpires: Date;
+@Column({ nullable: true, type: 'timestamptz' })
+passwordResetExpires: Date | null;
 
   @Field()
   @Column({ default: true })

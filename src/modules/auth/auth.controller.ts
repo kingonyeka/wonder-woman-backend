@@ -8,7 +8,7 @@ import {
   HttpCode,
   HttpStatus,
 } from '@nestjs/common';
-import { Response, Request } from 'express';
+import type { Response, Request } from 'express';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 
@@ -68,7 +68,7 @@ export class AuthController {
     @Res() res: Response,
   ) {
     // Parse role from OAuth state (if passed)
-    let role = UserRole.USER;
+    let role: UserRole = UserRole.USER;
     try {
       const parsed = JSON.parse(decodeURIComponent(state || '{}'));
       if (parsed.role === 'creator') role = UserRole.CREATOR;
