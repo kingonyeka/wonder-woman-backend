@@ -243,7 +243,7 @@ export class AuthService {
 
     await this.passwordResetMail.send(
       user.email,
-      user.profile.firstName,
+      user.profile?.firstName || '',
       resetToken,
     );
 
@@ -336,7 +336,7 @@ export class AuthService {
 
     await this.verificationMail.send(
       user.email,
-      user.profile.firstName,
+      user.profile?.firstName || '',
       verificationToken,
     );
 
