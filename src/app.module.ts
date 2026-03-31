@@ -11,6 +11,7 @@ import { CloudinaryModule } from './infrastructure/cloudinary/cloudinary.module'
 import { MuxModule } from './infrastructure/mux/mux.module';
 import { MailModule } from './infrastructure/mail/mail.module';
 import { AppResolver } from './app.resolver';
+import { AuthModule } from './modules/auth/auth.module'; 
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { AppResolver } from './app.resolver';
     CloudinaryModule,
     MuxModule,
     MailModule,
+    AuthModule
   ],
   providers: [AppResolver],
 })

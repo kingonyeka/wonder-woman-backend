@@ -126,7 +126,7 @@ export class CreateAdminInput {
   @Field()
   @IsString()
   @IsNotEmpty()
-  adminSecret: string; // must match ADMIN_CREATION_SECRET in .env
+  adminSecret: string; 
 }
 
 // ─── Responses ────────────────────────────────────────────────────────────────

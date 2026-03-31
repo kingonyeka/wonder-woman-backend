@@ -2,6 +2,96 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type AuthResponse {
+  accessToken: String!
+  user: User!
+}
+
+input CreateAdminInput {
+  adminSecret: String!
+  email: String!
+  firstName: String!
+  lastName: String!
+  password: String!
+}
+
+"""
+A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
+"""
+scalar DateTime
+
+input ForgotPasswordInput {
+  email: String!
+}
+
+input LoginInput {
+  email: String!
+  password: String!
+}
+
+type MessageResponse {
+  message: String!
+  success: Boolean!
+}
+
+type Mutation {
+  """Login as an admin"""
+  adminLogin(input: LoginInput!): AuthResponse!
+
+  """Create an admin account — requires ADMIN_CREATION_SECRET"""
+  createAdmin(input: CreateAdminInput!): MessageResponse!
+
+  """Login as an Creator"""
+  creatorLogin(input: LoginInput!): AuthResponse!
+
+  """Register a new Creator account"""
+  creatorRegister(input: RegisterInput!): MessageResponse!
+
+  """Send a password reset email"""
+  forgotPassword(input: ForgotPasswordInput!): MessageResponse!
+
+  """Resend email verification link"""
+  resendVerificationEmail(email: String!): MessageResponse!
+
+  """Reset password using token from email"""
+  resetPassword(input: ResetPasswordInput!): MessageResponse!
+
+  """Login as a student"""
+  userLogin(input: LoginInput!): AuthResponse!
+
+  """Register a new student account"""
+  userRegister(input: RegisterInput!): MessageResponse!
+}
+
 type Query {
   health: String!
+
+  """Get the currently authenticated user"""
+  me: User!
+}
+
+input RegisterInput {
+  email: String!
+  firstName: String!
+  lastName: String!
+  password: String!
+}
+
+input ResetPasswordInput {
+  newPassword: String!
+  token: String!
+}
+
+type User {
+  avatar: String
+  createdAt: DateTime!
+  email: String!
+  firstName: String!
+  id: ID!
+  isActive: Boolean!
+  isEmailVerified: Boolean!
+  lastName: String!
+  provider: String!
+  role: String!
+  updatedAt: DateTime!
 }
