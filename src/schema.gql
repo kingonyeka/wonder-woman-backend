@@ -83,15 +83,26 @@ input ResetPasswordInput {
 }
 
 type User {
-  avatar: String
   createdAt: DateTime!
+  deletedAt: DateTime
   email: String!
-  firstName: String!
   id: ID!
   isActive: Boolean!
   isEmailVerified: Boolean!
-  lastName: String!
+  profile: UserProfile
   provider: String!
   role: String!
+  updatedAt: DateTime!
+}
+
+type UserProfile {
+  avatar: String
+  bio: String
+  country: String
+  createdAt: DateTime!
+  firstName: String!
+  fullName: String!
+  id: ID!
+  lastName: String!
   updatedAt: DateTime!
 }

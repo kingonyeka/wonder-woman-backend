@@ -13,6 +13,7 @@ export class CloudinaryService {
   }
 
   // ─── core upload helper ───────────────────────────────────────────
+
   private upload(
     file: Express.Multer.File,
     folder: string,
@@ -38,25 +39,34 @@ export class CloudinaryService {
     });
   }
 
-  // ─── avatars (user profile pictures) ─────────────────────────────
-  async uploadAvatar(file: Express.Multer.File): Promise<string> {
-    const result = await this.upload(file, 'avatars', 'image', {
+  // ─── avatars ──────────────────────────────────────────────────────
+
+  /**
+   * Returns the full UploadApiResponse so callers can store
+   * both secure_url AND public_id — public_id is needed later
+   * to delete or replace the avatar without orphaning old files.
+   */
+  async uploadAvatar(file: Express.Multer.File): Promise<UploadApiResponse> {
+    return this.upload(file, 'avatars', 'image', {
       transformation: [
         { width: 400, height: 400, crop: 'fill', gravity: 'face' },
       ],
     });
-    return result.secure_url;
   }
 
   // ─── course thumbnails ────────────────────────────────────────────
-  async uploadCourseThumbnail(file: Express.Multer.File): Promise<string> {
-    const result = await this.upload(file, 'courses/thumbnails', 'image', {
+
+  /**
+   * Returns full result so callers can store public_id for future deletion.
+   */
+  async uploadCourseThumbnail(file: Express.Multer.File): Promise<UploadApiResponse> {
+    return this.upload(file, 'courses/thumbnails', 'image', {
       transformation: [{ width: 1280, height: 720, crop: 'fill' }],
     });
-    return result.secure_url;
   }
 
   // ─── icons (categories, badges, etc) ─────────────────────────────
+
   async uploadIcon(file: Express.Multer.File): Promise<string> {
     const result = await this.upload(file, 'icons', 'image', {
       transformation: [{ width: 128, height: 128, crop: 'fill' }],
@@ -65,12 +75,16 @@ export class CloudinaryService {
   }
 
   // ─── course resources (PDFs, docs, slides) ───────────────────────
-  async uploadResource(file: Express.Multer.File): Promise<string> {
-    const result = await this.upload(file, 'courses/resources', 'raw');
-    return result.secure_url;
+
+  /**
+   * Returns full result so callers can store public_id for future deletion.
+   */
+  async uploadResource(file: Express.Multer.File): Promise<UploadApiResponse> {
+    return this.upload(file, 'courses/resources', 'raw');
   }
 
-  // ─── certificates (generated PDF certificates) ───────────────────
+  // ─── certificates ─────────────────────────────────────────────────
+
   async uploadCertificate(
     file: Express.Multer.File,
     userId: string,
@@ -83,15 +97,19 @@ export class CloudinaryService {
     return result.secure_url;
   }
 
-  // ─── short promo videos (previews — NOT full lessons) ────────────
-  async uploadPromoVideo(file: Express.Multer.File): Promise<string> {
-    const result = await this.upload(file, 'courses/promos', 'video', {
+  // ─── short promo videos ───────────────────────────────────────────
+
+  /**
+   * Returns full result so callers can store public_id for future deletion.
+   */
+  async uploadPromoVideo(file: Express.Multer.File): Promise<UploadApiResponse> {
+    return this.upload(file, 'courses/promos', 'video', {
       transformation: [{ quality: 'auto' }],
     });
-    return result.secure_url;
   }
 
   // ─── delete any file by its public_id ────────────────────────────
+
   async deleteFile(
     publicId: string,
     resourceType: 'image' | 'video' | 'raw' = 'image',
@@ -102,6 +120,7 @@ export class CloudinaryService {
   }
 
   // ─── extract public_id from a cloudinary URL ─────────────────────
+
   extractPublicId(url: string): string {
     const parts = url.split('/');
     const folder = parts

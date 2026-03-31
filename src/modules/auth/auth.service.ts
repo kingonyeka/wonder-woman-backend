@@ -2,12 +2,11 @@ import {
   Injectable,
   BadRequestException,
   UnauthorizedException,
-  NotFoundException,
   ForbiddenException,
   ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
@@ -22,29 +21,28 @@ import {
   MessageResponse,
 } from './dto/auth.dto';
 
-
-
 import { AuthProvider, User, UserRole } from '../users/entities/user.entity';
+import { UserProfile } from '../users/entities/user-profile.entity';
 import { GoogleProfile } from './strategies/google.strategy';
-import { MailService } from 'src/infrastructure/mail/mail.service';
-import { from } from 'rxjs';
+import { PasswordResetMail } from 'src/infrastructure/mail/templates/password-reset.mail';
+import { VerificationMail } from 'src/infrastructure/mail/templates/verification.mail';
 
 @Injectable()
 export class AuthService {
   constructor(
     @InjectRepository(User)
     private userRepo: Repository<User>,
+    @InjectRepository(UserProfile)
+    private profileRepo: Repository<UserProfile>,
+    private dataSource: DataSource,
     private jwtService: JwtService,
     private config: ConfigService,
-    private mailService: MailService,
+    private verificationMail: VerificationMail,
+    private passwordResetMail: PasswordResetMail,
   ) {}
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-  /**
-   * Signs a short-lived JWT access token.
-   * sub = user id, role is embedded so guards don't need a DB hit.
-   */
   private signAccessToken(user: User): string {
     return this.jwtService.sign(
       { sub: user.id, email: user.email, role: user.role },
@@ -52,11 +50,6 @@ export class AuthService {
     );
   }
 
-  /**
-   * Generate a cryptographically random hex token (for email verification
-   * and password reset). We store the raw token in DB and send it in the URL.
-   * In a higher-security setup you'd store the hash — fine to upgrade later.
-   */
   private generateSecureToken(): string {
     return crypto.randomBytes(32).toString('hex');
   }
@@ -67,14 +60,7 @@ export class AuthService {
 
   // ─── User / Creator Registration ──────────────────────────────────────────────
 
-  /**
-   * Shared registration logic for both users and creators.
-   * Role is passed in so the same method handles both flows.
-   */
-  async register(
-    input: RegisterInput,
-    role: UserRole,
-  ): Promise<MessageResponse> {
+  async register(input: RegisterInput, role: UserRole): Promise<MessageResponse> {
     const existing = await this.findByEmail(input.email);
     if (existing) {
       throw new ConflictException('An account with this email already exists');
@@ -83,41 +69,42 @@ export class AuthService {
     const verificationToken = this.generateSecureToken();
     const expires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
-    const user = this.userRepo.create({
-      firstName: input.firstName,
-      lastName: input.lastName,
-      email: input.email.toLowerCase(),
-      password: input.password, // hashed by @BeforeInsert hook on the entity
-      role,
-      provider: AuthProvider.LOCAL,
-      isEmailVerified: false,
-      emailVerificationToken: verificationToken,
-      emailVerificationExpires: expires,
+    await this.dataSource.transaction(async (manager) => {
+      const user = manager.create(User, {
+        email: input.email.toLowerCase(),
+        password: input.password,
+        role,
+        provider: AuthProvider.LOCAL,
+        isEmailVerified: false,
+        emailVerificationToken: verificationToken,
+        emailVerificationExpires: expires,
+      });
+
+      const savedUser = await manager.save(User, user);
+
+      const profile = manager.create(UserProfile, {
+        firstName: input.firstName,
+        lastName: input.lastName,
+        user: savedUser,
+      });
+
+      await manager.save(UserProfile, profile);
     });
 
-    await this.userRepo.save(user);
-
-    // Send verification email via your Resend mail service
-    await this.mailService.sendVerificationEmail(
-      user.email,
-      user.firstName,
+    await this.verificationMail.send(
+      input.email.toLowerCase(),
+      input.firstName,
       verificationToken,
     );
 
     return {
       success: true,
-      message:
-        'Account created! Please check your email to verify your account.',
+      message: 'Account created! Please check your email to verify your account.',
     };
   }
 
   // ─── Email Verification ───────────────────────────────────────────────────────
 
-  /**
-   * Called when user clicks the link in their email.
-   * This is a REST GET endpoint, not GraphQL, because the email client
-   * just needs to follow a URL.
-   */
   async verifyEmail(token: string): Promise<{ redirectUrl: string }> {
     const user = await this.userRepo.findOne({
       where: { emailVerificationToken: token },
@@ -138,18 +125,14 @@ export class AuthService {
     user.emailVerificationExpires = null;
     await this.userRepo.save(user);
 
-    // Return the URL to redirect to — the controller handles the actual redirect
-    const loginPath =
-      user.role === UserRole.CREATOR ? '/creator/login' : '/login';
-    return { redirectUrl: `${this.config.get('FRONTEND_URL')}${loginPath}?verified=true` };
+    const loginPath = user.role === UserRole.CREATOR ? '/creator/login' : '/login';
+    return {
+      redirectUrl: `${this.config.get('FRONTEND_URL')}${loginPath}?verified=true`,
+    };
   }
 
   // ─── Login ────────────────────────────────────────────────────────────────────
 
-  /**
-   * Shared login for users, creators, and admins.
-   * Role check is optional — pass expectedRole to enforce role-specific login pages.
-   */
   async login(input: LoginInput, expectedRole?: UserRole): Promise<AuthResponse> {
     const user = await this.findByEmail(input.email);
 
@@ -161,7 +144,6 @@ export class AuthService {
       throw new ForbiddenException('Your account has been deactivated');
     }
 
-    // Enforce role if login is from a role-specific page (creator-login, admin-login)
     if (expectedRole && user.role !== expectedRole) {
       throw new UnauthorizedException(
         `No ${expectedRole} account found with this email`,
@@ -182,109 +164,75 @@ export class AuthService {
 
   // ─── Google SSO ───────────────────────────────────────────────────────────────
 
-  /**
-   * Called after Google OAuth callback.
-   * Handles both "sign up via Google" (new user) and "log in via Google" (existing).
-   *
-   * For creators: role is passed as a query param from the frontend's "Sign up with Google"
-   * button, which hits /auth/google?role=creator
-   *
-   * For users: role defaults to USER
-   */
-//   async handleGoogleAuth(
-//     profile: GoogleProfile,
-//     role: UserRole = UserRole.USER,
-//   ): Promise<AuthResponse> {
-//     let user = await this.userRepo.findOne({
-//       where: [
-//         { googleId: profile.googleId },
-//         { email: profile.email },
-//       ],
-//     });
+  async handleGoogleAuth(
+    profile: GoogleProfile,
+    role: UserRole = UserRole.USER,
+  ): Promise<AuthResponse> {
+    let user: User | null = await this.userRepo.findOne({
+      where: [{ googleId: profile.googleId }, { email: profile.email }],
+    });
 
-//     if (user) {
-//       // Existing user — link Google ID if they previously registered locally
-//       if (!user.googleId) {
-//         user.googleId = profile.googleId;
-//         user.provider = AuthProvider.GOOGLE;
-//         await this.userRepo.save(user);
-//       }
+    if (user) {
+      if (!user.googleId) {
+        user.googleId = profile.googleId;
+        user.provider = AuthProvider.GOOGLE;
+        await this.userRepo.save(user);
+      }
 
-//       if (!user.isActive) {
-//         throw new ForbiddenException('Your account has been deactivated');
-//       }
-//     } else {
-//       // New user — create account (Google emails are pre-verified)
-//       user = this.userRepo.create({
-//         email: profile.email,
-//         firstName: profile.firstName,
-//         lastName: profile.lastName,
-//         avatar: profile.avatar,
-//         role,
-//         provider: AuthProvider.GOOGLE,
-//         isEmailVerified: true, // Google guarantees email ownership
-//       });
-//       user.googleId = profile.googleId;
-//       await this.userRepo.save(user);
-//     }
+      if (!user.isActive) {
+        throw new ForbiddenException('Your account has been deactivated');
+      }
 
-//     return {
-//       accessToken: this.signAccessToken(user),
-//       user,
-//     };
-//   }
+      // Defensive — create profile if missing (e.g. migrated data)
+      if (!user.profile) {
+        const newProfile = this.profileRepo.create({
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          avatar: profile.avatar,
+          user,
+        });
+        await this.profileRepo.save(newProfile);
+      }
+    } else {
+      user = await this.dataSource.transaction(async (manager) => {
+        const newUser = manager.create(User, {
+          email: profile.email,
+          googleId: profile.googleId,
+          role,
+          provider: AuthProvider.GOOGLE,
+          isEmailVerified: true,
+        });
+
+        const savedUser = await manager.save(User, newUser);
+
+        const newProfile = manager.create(UserProfile, {
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          avatar: profile.avatar,
+          user: savedUser,
+        });
+
+        await manager.save(UserProfile, newProfile);
+
+        return savedUser;
+      });
+    }
+
+    return {
+      accessToken: this.signAccessToken(user),
+      user,
+    };
+  }
 
   // ─── Forgot Password ──────────────────────────────────────────────────────────
 
-  async handleGoogleAuth(
-  profile: GoogleProfile,
-  role: UserRole = UserRole.USER,
-): Promise<AuthResponse> {
-  let user: User | null = await this.userRepo.findOne({
-    where: [
-      { googleId: profile.googleId },
-      { email: profile.email },
-    ],
-  });
-
-  if (user) {
-    if (!user.googleId) {
-      user.googleId = profile.googleId;
-      user.provider = AuthProvider.GOOGLE;
-      await this.userRepo.save(user);
-    }
-
-    if (!user.isActive) {
-      throw new ForbiddenException('Your account has been deactivated');
-    }
-  } else {
-    user = this.userRepo.create({
-      email: profile.email,
-      firstName: profile.firstName,
-      lastName: profile.lastName,
-      avatar: profile.avatar,
-      role,
-      provider: AuthProvider.GOOGLE,
-      isEmailVerified: true,
-    });
-    user.googleId = profile.googleId;
-    await this.userRepo.save(user);
-  }
-
-  return {
-    accessToken: this.signAccessToken(user),
-    user,
-  };
-}
   async forgotPassword(input: ForgotPasswordInput): Promise<MessageResponse> {
     const user = await this.findByEmail(input.email);
 
-    // Always return success — never reveal whether an email exists
     if (!user || user.provider !== AuthProvider.LOCAL) {
       return {
         success: true,
-        message:
-          'If an account with that email exists, you will receive a reset link shortly.',
+        message: 'If an account with that email exists, you will receive a reset link shortly.',
       };
     }
 
@@ -293,16 +241,15 @@ export class AuthService {
     user.passwordResetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
     await this.userRepo.save(user);
 
-    await this.mailService.sendPasswordReset(
+    await this.passwordResetMail.send(
       user.email,
-      user.firstName,
+      user.profile.firstName,
       resetToken,
     );
 
     return {
       success: true,
-      message:
-        'If an account with that email exists, you will receive a reset link shortly.',
+      message: 'If an account with that email exists, you will receive a reset link shortly.',
     };
   }
 
@@ -323,7 +270,6 @@ export class AuthService {
       );
     }
 
-    // Update password — @BeforeUpdate hook will hash it
     user.password = input.newPassword;
     user.passwordResetToken = null;
     user.passwordResetExpires = null;
@@ -331,18 +277,12 @@ export class AuthService {
 
     return {
       success: true,
-      message:
-        'Password reset successfully. You can now log in with your new password.',
+      message: 'Password reset successfully. You can now log in with your new password.',
     };
   }
 
   // ─── Admin Creation ───────────────────────────────────────────────────────────
 
-  /**
-   * Creating admins is intentionally NOT a public endpoint.
-   * It requires a secret key set in .env (ADMIN_CREATION_SECRET).
-   * This endpoint should only be called by you or a CI script — not exposed to the public.
-   */
   async createAdmin(input: CreateAdminInput): Promise<MessageResponse> {
     const secret = this.config.get<string>('ADMIN_CREATION_SECRET');
     if (input.adminSecret !== secret) {
@@ -354,17 +294,25 @@ export class AuthService {
       throw new ConflictException('An account with this email already exists');
     }
 
-    const admin = this.userRepo.create({
-      firstName: input.firstName,
-      lastName: input.lastName,
-      email: input.email.toLowerCase(),
-      password: input.password,
-      role: UserRole.ADMIN,
-      provider: AuthProvider.LOCAL,
-      isEmailVerified: true, // Admins are created directly, no email verification
-    });
+    await this.dataSource.transaction(async (manager) => {
+      const admin = manager.create(User, {
+        email: input.email.toLowerCase(),
+        password: input.password,
+        role: UserRole.ADMIN,
+        provider: AuthProvider.LOCAL,
+        isEmailVerified: true,
+      });
 
-    await this.userRepo.save(admin);
+      const savedAdmin = await manager.save(User, admin);
+
+      const profile = manager.create(UserProfile, {
+        firstName: input.firstName,
+        lastName: input.lastName,
+        user: savedAdmin,
+      });
+
+      await manager.save(UserProfile, profile);
+    });
 
     return { success: true, message: 'Admin account created successfully' };
   }
@@ -377,8 +325,7 @@ export class AuthService {
     if (!user || user.isEmailVerified) {
       return {
         success: true,
-        message:
-          'If that email is registered and unverified, you will receive a new link.',
+        message: 'If that email is registered and unverified, you will receive a new link.',
       };
     }
 
@@ -387,16 +334,15 @@ export class AuthService {
     user.emailVerificationExpires = new Date(Date.now() + 24 * 60 * 60 * 1000);
     await this.userRepo.save(user);
 
-    await this.mailService.sendVerificationEmail(
+    await this.verificationMail.send(
       user.email,
-      user.firstName,
+      user.profile.firstName,
       verificationToken,
     );
 
     return {
       success: true,
-      message:
-        'If that email is registered and unverified, you will receive a new link.',
+      message: 'If that email is registered and unverified, you will receive a new link.',
     };
   }
 }

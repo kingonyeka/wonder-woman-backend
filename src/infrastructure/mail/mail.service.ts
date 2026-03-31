@@ -6,66 +6,45 @@ import { Resend } from 'resend';
 export class MailService {
   private resend: Resend;
   private readonly logger = new Logger(MailService.name);
-  private readonly from: string;
+  readonly from: string;
 
   constructor(private config: ConfigService) {
-    this.resend = new Resend(this.config.get<string>('mail.resendApiKey'));
+    this.resend = new Resend(this.config.get<string>('mail.resendApiKey') ?? '');
     this.from = this.config.get<string>('mail.from') ?? '';
+    this.testConnection();
   }
 
-  async sendWelcome(to: string, name: string): Promise<void> {
-    // template coming soon
+  // ─── core send method — all templates use this ───────────────────
+  async send(to: string, subject: string, html: string): Promise<void> {
+    const { data, error } = await this.resend.emails.send({
+      from: this.from,
+      to,
+      subject,
+      html,
+    });
+
+    if (error) {
+      this.logger.error(`Failed to send email to ${to}`, JSON.stringify(error));
+      return;
+    }
+
+    this.logger.log(`Email sent to ${to} — id: ${data.id}`);
   }
 
-  async sendVerificationEmail(
-    to: string,
-    name: string,
-    token: string,
-  ): Promise<void> {
-    // template coming soon
-  }
+  // ─── temporary connection test ────────────────────────────────────
+  async testConnection(): Promise<void> {
+    const { data, error } = await this.resend.emails.send({
+      from: 'onboarding@resend.dev',
+      to: 'kingsleyo.ifeanyi@gmail.com',
+      subject: 'WWS Mail Test',
+      html: '<h1>Resend is working!</h1>',
+    });
 
-  async sendPasswordReset(
-    to: string,
-    name: string,
-    token: string,
-  ): Promise<void> {
-    // template coming soon
-  }
+    if (error) {
+      this.logger.error('Resend connection failed', JSON.stringify(error));
+      return;
+    }
 
-  async sendPurchaseReceipt(
-    to: string,
-    name: string,
-    courseName: string,
-    amount: number,
-  ): Promise<void> {
-    // template coming soon
-  }
-
-  async sendEnrollmentConfirmation(
-    to: string,
-    name: string,
-    courseName: string,
-  ): Promise<void> {
-    // template coming soon
-  }
-
-  async sendCertificate(
-    to: string,
-    name: string,
-    courseName: string,
-    certificateUrl: string,
-  ): Promise<void> {
-    // template coming soon
-  }
-
-  async sendLiveSessionReminder(
-    to: string,
-    name: string,
-    sessionTitle: string,
-    startTime: Date,
-    sessionUrl: string,
-  ): Promise<void> {
-    // template coming soon
+    this.logger.log(`Test email sent — id: ${data.id}`);
   }
 }

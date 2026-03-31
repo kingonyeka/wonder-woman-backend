@@ -5,7 +5,7 @@ import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 
 
-
+import { UserProfile } from '../users/entities/user-profile.entity';
 import { AuthService } from './auth.service';
 import { MailModule } from 'src/infrastructure/mail/mail.module';
 import { AuthResolver } from './auth.resolver';
@@ -18,7 +18,7 @@ import { User } from '../users/entities/user.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User]),
+    TypeOrmModule.forFeature([User, UserProfile]),
 
     PassportModule.register({ defaultStrategy: 'jwt' }),
 
