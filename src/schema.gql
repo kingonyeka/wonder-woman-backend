@@ -8,6 +8,7 @@ type AuthResponse {
 }
 
 input ChangePasswordInput {
+  confirmPassword: String!
   currentPassword: String!
   newPassword: String!
 }
@@ -59,6 +60,7 @@ type Mutation {
 
   """Send a password reset email"""
   forgotPassword(input: ForgotPasswordInput!): MessageResponse!
+  logoutFromAllDevices: MessageResponse!
 
   """Resend email verification link"""
   resendVerificationEmail(email: String!): MessageResponse!

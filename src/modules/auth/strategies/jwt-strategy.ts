@@ -8,9 +8,10 @@ import { User } from 'src/modules/users/entities/user.entity';
 
 
 export interface JwtPayload {
-  sub: string;       // user id
+  sub: string;      
   email: string;
   role: string;
+  tokenVersion: number;
   iat?: number;
   exp?: number;
 }
@@ -23,7 +24,6 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     private userRepo: Repository<User>,
   ) {
     super({
-      // Extract JWT from Authorization: Bearer <token> header
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: config.get<string>('JWT_SECRET') || '',
@@ -37,6 +37,12 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('User not found or account is inactive');
     }
 
-    return user; // this gets attached to request.user
+     if (user.tokenVersion !== payload.tokenVersion) {
+      throw new UnauthorizedException(
+        'Session expired. Please log in again.',
+      );
+    }
+
+    return user; 
   }
 }

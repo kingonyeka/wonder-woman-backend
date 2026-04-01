@@ -396,7 +396,7 @@ export class AuthService {
 
   private signAccessToken(user: User): string {
     return this.jwtService.sign(
-      { sub: user.id, email: user.email, role: user.role },
+      { sub: user.id, email: user.email, role: user.role, tokenVersion: user.tokenVersion },
       { expiresIn: this.config.get('JWT_EXPIRES_IN', '15m') },
     );
   }

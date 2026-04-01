@@ -55,6 +55,13 @@ export class UsersResolver {
     return this.usersService.deleteAccount(currentUser.id);
   }
 
+@Mutation(() => MessageResponse)
+async logoutFromAllDevices(
+  @CurrentUser() currentUser: User,
+): Promise<MessageResponse> {
+  return this.usersService.logoutFromAllDevices(currentUser.id);
+}
+
   // ─── Admin Only ───────────────────────────────────────────────────────────────
 
   @Roles(UserRole.ADMIN)

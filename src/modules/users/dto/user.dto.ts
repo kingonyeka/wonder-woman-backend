@@ -30,6 +30,11 @@ export class ChangePasswordInput {
       'Password must contain uppercase, lowercase, number, and special character',
   })
   newPassword: string;
+
+  @Field()
+  @IsString()
+  @IsNotEmpty()
+  confirmPassword: string;
 }
 
 @InputType()

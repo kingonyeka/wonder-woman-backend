@@ -74,6 +74,10 @@ export class User {
   @Column({ nullable: true, type: 'timestamptz' })
   passwordResetExpires?: Date | null;
 
+  @Column({ default: 0 })
+  tokenVersion: number;
+ 
+
   @Field()
   @Column({ default: true })
   isActive!: boolean;

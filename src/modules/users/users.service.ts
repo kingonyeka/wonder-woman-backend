@@ -62,12 +62,6 @@ export class UsersService {
     return this.profileRepo.save(profile);
   }
 
-  /**
-   * uploadAvatar — receives a Multer file from the REST controller
-   * (GraphQL can't handle multipart file uploads cleanly).
-   * Deletes the old avatar first to avoid orphaned Cloudinary files,
-   * then uploads and saves the new URL + public_id to the profile.
-   */
   async uploadAvatar(userId: string, file: Express.Multer.File): Promise<UserProfile> {
     const profile = await this.findProfileOrFail(userId);
 
@@ -83,31 +77,42 @@ export class UsersService {
     return this.profileRepo.save(profile);
   }
 
-  async changePassword(userId: string, input: ChangePasswordInput): Promise<MessageResponse> {
-    const user = await this.findUserOrFail(userId);
-
-    if (!user.password) {
-      throw new ForbiddenException(
-        'Your account uses Google Sign-In. Password change is not available.',
-      );
-    }
-
-    const isMatch = await user.comparePassword(input.currentPassword);
-    if (!isMatch) {
-      throw new BadRequestException('Current password is incorrect');
-    }
-
-    if (input.currentPassword === input.newPassword) {
-      throw new BadRequestException(
-        'New password must be different from your current password',
-      );
-    }
-
-    user.password = input.newPassword;
-    await this.userRepo.save(user);
-
-    return { success: true, message: 'Password changed successfully' };
+async changePassword(
+  userId: string,
+  input: ChangePasswordInput,
+): Promise<MessageResponse> {
+  const user = await this.findUserOrFail(userId);
+ 
+  if (!user.password) {
+    throw new ForbiddenException(
+      'Your account uses Google Sign-In. Password change is not available.',
+    );
   }
+ 
+  // Server-side confirm password check
+  if (input.newPassword !== input.confirmPassword) {
+    throw new BadRequestException(
+      'New password and confirm password do not match',
+    );
+  }
+ 
+  const isMatch = await user.comparePassword(input.currentPassword);
+  if (!isMatch) {
+    throw new BadRequestException('Current password is incorrect');
+  }
+ 
+  if (input.currentPassword === input.newPassword) {
+    throw new BadRequestException(
+      'New password must be different from your current password',
+    );
+  }
+ 
+  // @BeforeUpdate hook handles hashing
+  user.password = input.newPassword;
+  await this.userRepo.save(user);
+ 
+  return { success: true, message: 'Password changed successfully' };
+}
 
   async deleteAccount(userId: string): Promise<MessageResponse> {
     const user = await this.findUserOrFail(userId);
@@ -121,6 +126,18 @@ export class UsersService {
       message: 'Your account has been deleted. We are sorry to see you go.',
     };
   }
+
+  async logoutFromAllDevices(userId: string): Promise<MessageResponse> {
+  const user = await this.findUserOrFail(userId);
+ 
+  user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+  await this.userRepo.save(user);
+ 
+  return {
+    success: true,
+    message: 'Logged out from all devices successfully',
+  };
+}
 
   // ─── Admin Operations ─────────────────────────────────────────────────────────
 
