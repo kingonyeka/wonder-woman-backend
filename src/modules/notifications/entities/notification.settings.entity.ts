@@ -8,7 +8,8 @@ import {
   JoinColumn,
 } from 'typeorm';
 import { Field, ID, ObjectType } from '@nestjs/graphql';
-import { User } from 'src/modules/users/entities/user.entity';
+import { User } from '../../users/entities/user.entity';
+
 
 
 @ObjectType()
@@ -16,7 +17,7 @@ import { User } from 'src/modules/users/entities/user.entity';
 export class NotificationSettings {
   @Field(() => ID)
   @PrimaryGeneratedColumn('uuid')
-  id: string;
+  id: string | undefined;
 
   /**
    * New courses — get notified when new learning content is released.
@@ -24,7 +25,7 @@ export class NotificationSettings {
    */
   @Field()
   @Column({ default: true })
-  newCourses: boolean;
+  newCourses!: boolean;
 
   /**
    * Live session reminders — receive alerts before a scheduled live session starts.
@@ -32,7 +33,7 @@ export class NotificationSettings {
    */
   @Field()
   @Column({ default: true })
-  liveSessionReminders: boolean;
+  liveSessionReminders!: boolean;
 
   /**
    * Community mentions — when someone tags you in a community discussion.
@@ -40,7 +41,7 @@ export class NotificationSettings {
    */
   @Field()
   @Column({ default: true })
-  communityMentions: boolean;
+  communityMentions!: boolean;
 
   /**
    * Platform updates — new features and technical updates.
@@ -48,7 +49,7 @@ export class NotificationSettings {
    */
   @Field()
   @Column({ default: false })
-  platformUpdates: boolean;
+  platformUpdates!: boolean;
 
   /**
    * Mobile app alerts — real-time push notifications on mobile device.
@@ -56,15 +57,15 @@ export class NotificationSettings {
    */
   @Field()
   @Column({ default: false })
-  mobileAppAlerts: boolean;
+  mobileAppAlerts!: boolean;
 
   @Field()
   @CreateDateColumn()
-  createdAt: Date;
+  createdAt!: Date;
 
   @Field()
   @UpdateDateColumn()
-  updatedAt: Date;
+  updatedAt!: Date;
 
   // ─── Relation ─────────────────────────────────────────────────────────────────
 
@@ -76,5 +77,5 @@ export class NotificationSettings {
     onDelete: 'CASCADE',
   })
   @JoinColumn()
-  user: User;
+  user: User | undefined;
 }

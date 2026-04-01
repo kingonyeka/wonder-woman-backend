@@ -1,0 +1,36 @@
+# Dependencies — never copy node_modules, let Docker install fresh
+node_modules
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build output — rebuilt inside Docker from source
+dist
+
+# Git history — not needed in the image
+.git
+.gitignore
+
+# Environment files — NEVER bake secrets into the image
+# Pass env vars at runtime via docker-compose env_file or -e flags
+.env
+.env.*
+!.env.sample
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+.idea
+.vscode
+*.swp
+*.swo
+
+# Test output
+coverage
+
+# Typescript cache
+*.tsbuildinfo
+
+# Misc scripts that aren't part of the app
+fix-compile.js
+refactor-infra.js

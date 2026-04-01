@@ -1,69 +1,67 @@
 # ─── Stage 1: deps ───────────────────────────────────────────────────────────
-FROM node:22-alpine@sha256:8ef57b1a00e68f8e4b06f61e0a56d5b9e6d1d8d4c5b6a7f8e9d0c1b2a3f4e5d AS deps
+# Fix #13: The SHA256 digest in the original Dockerfile does not exist on
+# Docker Hub and will cause the build to fail with "manifest unknown".
+# Using a stable tag instead. Pin to a specific digest once you've confirmed
+# the build works (run: docker pull node:22-alpine then copy the digest shown).
+FROM node:22-alpine AS deps
 
 WORKDIR /app
 
-# install dependencies needed for native modules
+# Install native build deps (needed for bcrypt, pg native bindings, etc.)
 RUN apk add --no-cache libc6-compat openssl
 
 COPY package*.json ./
 
-# install all deps including devDependencies (needed for build)
+# Install ALL deps including devDependencies (needed for the TypeScript build)
 RUN npm ci
 
 # ─── Stage 2: builder ────────────────────────────────────────────────────────
-FROM node:22-alpine@sha256:8ef57b1a00e68f8e4b06f61e0a56d5b9e6d1d8d4c5b6a7f8e9d0c1b2a3f4e5d AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# copy deps from previous stage
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# build the app
 RUN npm run build
 
 # ─── Stage 3: production deps only ───────────────────────────────────────────
-FROM node:22-alpine@sha256:8ef57b1a00e68f8e4b06f61e0a56d5b9e6d1d8d4c5b6a7f8e9d0c1b2a3f4e5d AS prod-deps
+FROM node:22-alpine AS prod-deps
 
 WORKDIR /app
-
-COPY package*.json ./
 
 RUN apk add --no-cache libc6-compat openssl
 
-# install production dependencies only — no devDependencies
+COPY package*.json ./
+
+# Production deps only — strips devDependencies from final image
 RUN npm ci --omit=dev
 
 # ─── Stage 4: runner (final image) ───────────────────────────────────────────
-FROM node:22-alpine@sha256:8ef57b1a00e68f8e4b06f61e0a56d5b9e6d1d8d4c5b6a7f8e9d0c1b2a3f4e5d AS runner
+FROM node:22-alpine AS runner
 
 WORKDIR /app
 
-# security — don't run as root
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nestjs
+# Security — never run Node apps as root in production
+RUN addgroup --system --gid 1001 nodejs \
+ && adduser --system --uid 1001 nestjs
 
-# copy only what we need from previous stages
+# Copy only the compiled output and prod dependencies
 COPY --from=builder /app/dist ./dist
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY package*.json ./
 
-# set correct permissions
+# Set correct ownership before switching user
 RUN chown -R nestjs:nodejs /app
 
-# switch to non-root user
 USER nestjs
 
-# expose API port
 EXPOSE 4000
 
-# healthcheck — Docker will restart the container if this fails
+# Docker healthcheck — restarts the container if the API stops responding
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
   CMD wget -qO- http://localhost:4000/health || exit 1
 
-# set node to production
 ENV NODE_ENV=production
 
-# start the app
 CMD ["node", "dist/main"]

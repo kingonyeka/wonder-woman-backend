@@ -7,14 +7,24 @@ import { AuthGuard } from '@nestjs/passport';
 import { GqlExecutionContext } from '@nestjs/graphql';
 
 /**
- * JwtAuthGuard — works for both REST and GraphQL.
+ * JwtAuthGuard — works for both REST (HTTP) and GraphQL contexts.
  *
- * GraphQL doesn't use the standard Express req/res cycle,
- * so we override getRequest() to pull from the GQL context instead.
+ * By default, NestJS AuthGuard pulls the request from the HTTP context.
+ * GraphQL uses its own execution context, so we override getRequest()
+ * to detect which type we are in and pull from the right place.
+ *
+ * This fix ensures that REST endpoints like POST /users/avatar are not
+ * broken by a guard that only knows about GraphQL.
  */
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
   getRequest(context: ExecutionContext) {
+    // If this is a plain HTTP request (REST), use the standard Express request.
+    if (context.getType() === 'http') {
+      return context.switchToHttp().getRequest();
+    }
+
+    // Otherwise treat it as a GraphQL context.
     const ctx = GqlExecutionContext.create(context);
     return ctx.getContext().req;
   }

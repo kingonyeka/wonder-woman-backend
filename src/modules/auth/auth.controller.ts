@@ -82,6 +82,10 @@ export class AuthController {
         role,
       );
 
+      if (!user) {
+        throw new Error('Google auth returned no user');
+      }
+
       const frontendUrl = this.config.get<string>('FRONTEND_URL');
 
       // Redirect to home with token in fragment — frontend extracts it
@@ -91,8 +95,9 @@ export class AuthController {
       );
     } catch (err) {
       const frontendUrl = this.config.get<string>('FRONTEND_URL');
+      const message = err instanceof Error ? err.message : 'Unknown error';
       return res.redirect(
-        `${frontendUrl}/auth/error?message=${encodeURIComponent(err.message)}`,
+        `${frontendUrl}/auth/error?message=${encodeURIComponent(message)}`,
       );
     }
   }
@@ -119,8 +124,9 @@ export class AuthController {
       return res.redirect(redirectUrl);
     } catch (err) {
       const frontendUrl = this.config.get<string>('FRONTEND_URL');
+      const message = err instanceof Error ? err.message : 'Unknown error';
       return res.redirect(
-        `${frontendUrl}/auth/error?message=${encodeURIComponent(err.message)}`,
+        `${frontendUrl}/auth/error?message=${encodeURIComponent(message)}`,
       );
     }
   }

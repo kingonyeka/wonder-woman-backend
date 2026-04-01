@@ -8,7 +8,7 @@ export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
 // ─── current-user.decorator.ts ────────────────────────────────────────────────
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 import { GqlExecutionContext } from '@nestjs/graphql';
-import { UserRole } from 'src/modules/users/entities/user.entity';
+import { UserRole } from '../../users/entities/user.entity';
 
 /**
  * @CurrentUser() — extracts the authenticated user from GQL or REST context.

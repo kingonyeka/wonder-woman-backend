@@ -12,7 +12,8 @@ import {
 import * as bcrypt from 'bcrypt';
 import { Field, ID, ObjectType } from '@nestjs/graphql';
 import { UserProfile } from './user-profile.entity';
-import { NotificationSettings } from 'src/modules/notifications/entities/notification.settings.entity';
+import { NotificationSettings } from '../../notifications/entities/notification.settings.entity';
+
 
 // ---------- Constants ----------
 
@@ -74,9 +75,10 @@ export class User {
   @Column({ nullable: true, type: 'timestamptz' })
   passwordResetExpires?: Date | null;
 
-  @Column({ default: 0 })
-  tokenVersion: number;
- 
+  // Fix: explicit 'int' type so TypeORM/Postgres knows exactly what column to create.
+  // 'number | undefined' was being inferred as 'Object' which Postgres can't handle.
+  @Column({ type: 'int', default: 0 })
+  tokenVersion!: number;
 
   @Field()
   @Column({ default: true })

@@ -14,8 +14,9 @@ import { JwtStrategy } from './strategies/jwt-strategy';
 import { GoogleStrategy } from './strategies/google.strategy';
 import { JwtAuthGuard } from './guards/auth.guard';
 import { RolesGuard } from './guards/roles.guard';
-import { MailModule } from 'src/infrastructure/mail/mail.module';
-import { NotificationSettingsModule } from 'src/modules/notifications/notification.settings.module';
+import { MailModule } from '../../infrastructure/mail/mail.module';
+import { NotificationSettingsModule } from '../notifications/notification.settings.module';
+
 
 @Module({
   imports: [

@@ -14,7 +14,8 @@ import {
 import { User, UserRole } from '../users/entities/user.entity';
 import { JwtAuthGuard } from './guards/auth.guard';
 import { CurrentUser } from './decorators/auth.decorators';
-import { MessageResponse } from 'src/common/dto/message-response.dto';
+import { MessageResponse } from '../../common/dto/message-response.dto';
+
 
 @Resolver()
 export class AuthResolver {

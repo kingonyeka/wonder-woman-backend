@@ -1,12 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-
 import { NotificationSettings } from './entities/notification.settings.entity';
-import { JwtAuthGuard } from '../auth/guards/auth.guard';
-import { RolesGuard } from '../auth/guards/roles.guard';
-import { NotificationSettingsResolver } from './notification.settings.resolver';
 import { NotificationSettingsService } from './notification.settings.service';
+import { NotificationSettingsResolver } from './notification.settings.resolver';
+
 
 @Module({
   imports: [
@@ -15,8 +13,6 @@ import { NotificationSettingsService } from './notification.settings.service';
   providers: [
     NotificationSettingsService,
     NotificationSettingsResolver,
-    JwtAuthGuard,  
-    RolesGuard,
   ],
   exports: [NotificationSettingsService],
 })

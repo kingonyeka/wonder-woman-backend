@@ -7,7 +7,7 @@ import {
   IsNotEmpty,
   Matches,
 } from 'class-validator';
-import { User } from 'src/modules/users/entities/user.entity';
+import { User } from '../../users/entities/user.entity';
 
 
 // ─── Register ─────────────────────────────────────────────────────────────────
@@ -18,17 +18,17 @@ export class RegisterInput {
   @IsNotEmpty()
   @IsString()
   @MaxLength(50)
-  firstName: string;
+  firstName!: string;
 
   @Field()
   @IsNotEmpty()
   @IsString()
   @MaxLength(50)
-  lastName: string;
+  lastName!: string;
 
   @Field()
   @IsEmail({}, { message: 'Please provide a valid email address' })
-  email: string;
+  email!: string;
 
   @Field()
   @IsString()
@@ -41,7 +41,7 @@ export class RegisterInput {
         'Password must contain uppercase, lowercase, number and special character',
     },
   )
-  password: string;
+  password!: string;
 }
 
 // ─── Login ────────────────────────────────────────────────────────────────────
@@ -50,12 +50,12 @@ export class RegisterInput {
 export class LoginInput {
   @Field()
   @IsEmail({}, { message: 'Please provide a valid email address' })
-  email: string;
+  email!: string;
 
   @Field()
   @IsString()
   @IsNotEmpty()
-  password: string;
+  password!: string;
 }
 
 // ─── Forgot Password ──────────────────────────────────────────────────────────
@@ -64,7 +64,7 @@ export class LoginInput {
 export class ForgotPasswordInput {
   @Field()
   @IsEmail({}, { message: 'Please provide a valid email address' })
-  email: string;
+  email!: string;
 }
 
 // ─── Reset Password ───────────────────────────────────────────────────────────
@@ -74,7 +74,7 @@ export class ResetPasswordInput {
   @Field()
   @IsString()
   @IsNotEmpty()
-  token: string;
+  token!: string;
 
   @Field()
   @IsString()
@@ -87,7 +87,7 @@ export class ResetPasswordInput {
         'Password must contain uppercase, lowercase, number and special character',
     },
   )
-  newPassword: string;
+  newPassword!: string;
 }
 
 // ─── Create Admin ─────────────────────────────────────────────────────────────
@@ -98,17 +98,17 @@ export class CreateAdminInput {
   @IsNotEmpty()
   @IsString()
   @MaxLength(50)
-  firstName: string;
+  firstName!: string;
 
   @Field()
   @IsNotEmpty()
   @IsString()
   @MaxLength(50)
-  lastName: string;
+  lastName!: string;
 
   @Field()
   @IsEmail({}, { message: 'Please provide a valid email address' })
-  email: string;
+  email!: string;
 
   @Field()
   @IsString()
@@ -121,12 +121,12 @@ export class CreateAdminInput {
         'Password must contain uppercase, lowercase, number and special character',
     },
   )
-  password: string;
+  password!: string;
 
   @Field()
   @IsString()
   @IsNotEmpty()
-  adminSecret: string; 
+  adminSecret!: string;
 }
 
 // ─── Responses ────────────────────────────────────────────────────────────────
@@ -134,9 +134,8 @@ export class CreateAdminInput {
 @ObjectType()
 export class AuthResponse {
   @Field()
-  accessToken: string;
+  accessToken!: string;
 
   @Field(() => User)
-  user: User;
+  user!: User;
 }
-

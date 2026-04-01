@@ -13,7 +13,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { CurrentUser, Roles } from '../auth/decorators/auth.decorators';
-import { MessageResponse } from 'src/common/dto/message-response.dto';
+import { MessageResponse } from '../../common/dto/message-response.dto';
 
 @Resolver(() => User)
 @UseGuards(JwtAuthGuard, RolesGuard)
