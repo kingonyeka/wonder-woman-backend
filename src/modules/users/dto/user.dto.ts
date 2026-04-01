@@ -84,11 +84,3 @@ export class PaginatedUsersResponse {
   hasPreviousPage: boolean;
 }
 
-@ObjectType()
-export class MessageResponse {
-  @Field()
-  message: string;
-
-  @Field()
-  success: boolean;
-}

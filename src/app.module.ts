@@ -1,3 +1,5 @@
+
+
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -11,7 +13,9 @@ import { CloudinaryModule } from './infrastructure/cloudinary/cloudinary.module'
 import { MuxModule } from './infrastructure/mux/mux.module';
 import { MailModule } from './infrastructure/mail/mail.module';
 import { AppResolver } from './app.resolver';
-import { AuthModule } from './modules/auth/auth.module'; 
+import { AuthModule } from './modules/auth/auth.module';
+import { UsersModule } from './modules/users/users.module';
+import { NotificationSettingsModule } from "./modules/notifications/notification.settings.module"
 
 @Module({
   imports: [
@@ -39,7 +43,9 @@ import { AuthModule } from './modules/auth/auth.module';
     CloudinaryModule,
     MuxModule,
     MailModule,
-    AuthModule
+    AuthModule,
+    UsersModule,
+    NotificationSettingsModule,
   ],
   providers: [AppResolver],
 })

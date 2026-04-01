@@ -140,11 +140,3 @@ export class AuthResponse {
   user: User;
 }
 
-@ObjectType()
-export class MessageResponse {
-  @Field()
-  success: boolean;
-
-  @Field()
-  message: string;
-}

@@ -7,6 +7,11 @@ type AuthResponse {
   user: User!
 }
 
+input ChangePasswordInput {
+  currentPassword: String!
+  newPassword: String!
+}
+
 input CreateAdminInput {
   adminSecret: String!
   email: String!
@@ -35,8 +40,11 @@ type MessageResponse {
 }
 
 type Mutation {
+  activateUser(userId: String!): MessageResponse!
+
   """Login as an admin"""
   adminLogin(input: LoginInput!): AuthResponse!
+  changePassword(input: ChangePasswordInput!): MessageResponse!
 
   """Create an admin account — requires ADMIN_CREATION_SECRET"""
   createAdmin(input: CreateAdminInput!): MessageResponse!
@@ -46,6 +54,8 @@ type Mutation {
 
   """Register a new Creator account"""
   creatorRegister(input: RegisterInput!): MessageResponse!
+  deactivateUser(userId: String!): MessageResponse!
+  deleteAccount: MessageResponse!
 
   """Send a password reset email"""
   forgotPassword(input: ForgotPasswordInput!): MessageResponse!
@@ -55,6 +65,8 @@ type Mutation {
 
   """Reset password using token from email"""
   resetPassword(input: ResetPasswordInput!): MessageResponse!
+  updateNotificationSettings(input: UpdateNotificationSettingsInput!): NotificationSettings!
+  updateProfile(input: UpdateProfileInput!): UserProfile!
 
   """Login as a student"""
   userLogin(input: LoginInput!): AuthResponse!
@@ -63,11 +75,40 @@ type Mutation {
   userRegister(input: RegisterInput!): MessageResponse!
 }
 
+type NotificationSettings {
+  communityMentions: Boolean!
+  createdAt: DateTime!
+  id: ID!
+  liveSessionReminders: Boolean!
+  mobileAppAlerts: Boolean!
+  newCourses: Boolean!
+  platformUpdates: Boolean!
+  updatedAt: DateTime!
+}
+
+type PaginatedUsersResponse {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  limit: Int!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+  users: [User!]!
+}
+
+input PaginationInput {
+  limit: Int! = 20
+  page: Int! = 1
+  role: String
+  search: String
+}
+
 type Query {
   health: String!
-
-  """Get the currently authenticated user"""
   me: User!
+  notificationSettings: NotificationSettings!
+  user(id: String!): User!
+  users(input: PaginationInput! = {}): PaginatedUsersResponse!
 }
 
 input RegisterInput {
@@ -82,6 +123,21 @@ input ResetPasswordInput {
   token: String!
 }
 
+input UpdateNotificationSettingsInput {
+  communityMentions: Boolean
+  liveSessionReminders: Boolean
+  mobileAppAlerts: Boolean
+  newCourses: Boolean
+  platformUpdates: Boolean
+}
+
+input UpdateProfileInput {
+  bio: String
+  country: String
+  firstName: String
+  lastName: String
+}
+
 type User {
   createdAt: DateTime!
   deletedAt: DateTime
@@ -89,6 +145,7 @@ type User {
   id: ID!
   isActive: Boolean!
   isEmailVerified: Boolean!
+  notificationSettings: NotificationSettings
   profile: UserProfile
   provider: String!
   role: String!

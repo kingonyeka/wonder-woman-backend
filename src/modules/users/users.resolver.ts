@@ -1,4 +1,4 @@
-import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
+import { Resolver, Query, Mutation, Args, ObjectType, Field } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { User, UserRole } from './entities/user.entity';
@@ -8,11 +8,12 @@ import {
   ChangePasswordInput,
   PaginationInput,
   PaginatedUsersResponse,
-  MessageResponse,
+  
 } from './dto/user.dto';
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { CurrentUser, Roles } from '../auth/decorators/auth.decorators';
+import { MessageResponse } from 'src/common/dto/message-response.dto';
 
 @Resolver(() => User)
 @UseGuards(JwtAuthGuard, RolesGuard)

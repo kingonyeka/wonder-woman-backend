@@ -1,17 +1,23 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { AuthModule } from '../auth/auth.module';
+
 import { NotificationSettings } from './entities/notification.settings.entity';
+import { JwtAuthGuard } from '../auth/guards/auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
 import { NotificationSettingsResolver } from './notification.settings.resolver';
 import { NotificationSettingsService } from './notification.settings.service';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([NotificationSettings]),
-    AuthModule,
   ],
-  providers: [NotificationSettingsService, NotificationSettingsResolver],
-  exports: [NotificationSettingsService], // exported so AuthService can call createDefaultSettings
+  providers: [
+    NotificationSettingsService,
+    NotificationSettingsResolver,
+    JwtAuthGuard,  
+    RolesGuard,
+  ],
+  exports: [NotificationSettingsService],
 })
 export class NotificationSettingsModule {}

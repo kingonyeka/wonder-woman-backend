@@ -4,25 +4,25 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 
-
+import { User } from '../users/entities/user.entity';
 import { UserProfile } from '../users/entities/user-profile.entity';
+import { NotificationSettings } from '../notifications/entities/notification.settings.entity';
 import { AuthService } from './auth.service';
-import { MailModule } from 'src/infrastructure/mail/mail.module';
 import { AuthResolver } from './auth.resolver';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt-strategy';
 import { GoogleStrategy } from './strategies/google.strategy';
 import { JwtAuthGuard } from './guards/auth.guard';
 import { RolesGuard } from './guards/roles.guard';
-import { User } from '../users/entities/user.entity';
+import { MailModule } from 'src/infrastructure/mail/mail.module';
+import { NotificationSettingsModule } from 'src/modules/notifications/notification.settings.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, UserProfile]),
+    TypeOrmModule.forFeature([User, UserProfile, NotificationSettings]),
 
     PassportModule.register({ defaultStrategy: 'jwt' }),
 
-    // Async config so we can pull JWT_SECRET from ConfigService
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -35,6 +35,7 @@ import { User } from '../users/entities/user.entity';
     }),
 
     MailModule,
+    NotificationSettingsModule,
   ],
   providers: [
     AuthService,

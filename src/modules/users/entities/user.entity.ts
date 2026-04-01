@@ -14,7 +14,6 @@ import { Field, ID, ObjectType } from '@nestjs/graphql';
 import { UserProfile } from './user-profile.entity';
 import { NotificationSettings } from 'src/modules/notifications/entities/notification.settings.entity';
 
-
 // ---------- Constants ----------
 
 export const UserRole = {
@@ -30,17 +29,13 @@ export const AuthProvider = {
   GOOGLE: 'google',
 } as const;
 
-export type AuthProvider =
-  (typeof AuthProvider)[keyof typeof AuthProvider];
+export type AuthProvider = (typeof AuthProvider)[keyof typeof AuthProvider];
 
 // ---------- Entity ----------
 
 @ObjectType()
 @Entity('users')
 export class User {
-  firstName(email: string, firstName: any, resetToken: string) {
-    throw new Error('Method not implemented.');
-  }
   @Field(() => ID)
   @PrimaryGeneratedColumn('uuid')
   id!: string;
@@ -49,7 +44,6 @@ export class User {
   @Column({ unique: true })
   email!: string;
 
-  // Never exposed via GraphQL
   @Column({ nullable: true })
   password?: string;
 
@@ -101,19 +95,13 @@ export class User {
   // ---------- Relations ----------
 
   @Field(() => UserProfile, { nullable: true })
-  @OneToOne(() => UserProfile, (profile) => profile.user, {
-    eager: true,
-  })
+  @OneToOne(() => UserProfile, (profile) => profile.user, { eager: true })
   profile?: UserProfile;
 
   @Field(() => NotificationSettings, { nullable: true })
-  @OneToOne(
-    () => NotificationSettings,
-    (settings) => settings.user,
-    {
-      eager: false, // load only when explicitly requested
-    },
-  )
+  @OneToOne(() => NotificationSettings, (settings) => settings.user, {
+    eager: false,
+  })
   notificationSettings?: NotificationSettings;
 
   // ---------- Hooks ----------

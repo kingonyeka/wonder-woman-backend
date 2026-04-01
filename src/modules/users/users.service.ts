@@ -15,9 +15,9 @@ import {
   ChangePasswordInput,
   PaginationInput,
   PaginatedUsersResponse,
-  MessageResponse,
 } from './dto/user.dto';
 import { CloudinaryService } from 'src/infrastructure/cloudinary/cloudinary.service';
+import { MessageResponse } from 'src/common/dto/message-response.dto';
 
 @Injectable()
 export class UsersService {
