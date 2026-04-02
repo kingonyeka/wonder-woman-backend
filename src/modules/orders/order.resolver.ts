@@ -1,0 +1,215 @@
+import { Resolver, Query, Mutation, Args, ObjectType, Field, Int } from '@nestjs/graphql';
+import { UseGuards } from '@nestjs/common';
+
+import { OrdersService } from './order.service';
+import { Order } from './entities/order.entity';
+import { CartItem } from './entities/cart.item.entity';
+import { PromoCode, DiscountType } from './entities/promo.code.entity';
+import {
+  AddToCartInput,
+  CheckoutInput,
+  CartSummary,
+  PromoCodeResponse,
+  PaginatedOrdersResponse,
+} from './dto/order.dto';
+
+import { JwtAuthGuard } from '../auth/guards/auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { CurrentUser, Roles } from '../auth/decorators/auth.decorators';
+import { User, UserRole } from '../users/entities/user.entity';
+import { MessageResponse } from '../../common/dto/message-response.dto';
+
+// ─── Cart response ────────────────────────────────────────────────────────────
+
+@ObjectType()
+class CartResponse {
+  @Field(() => [CartItem])
+  items!: CartItem[];
+
+  @Field(() => CartSummary)
+  summary!: CartSummary;
+}
+
+// ─── Checkout result ──────────────────────────────────────────────────────────
+
+@ObjectType()
+class CheckoutResult {
+  @Field()
+  orderId!: string;
+
+  @Field({ nullable: true })
+  paypalApprovalUrl?: string;
+}
+
+@Resolver()
+@UseGuards(JwtAuthGuard, RolesGuard)
+export class OrdersResolver {
+  constructor(private readonly ordersService: OrdersService) {}
+
+  // ─── Cart Queries ─────────────────────────────────────────────────────────────
+
+  /**
+   * myCart — powers the Cart page (Image 6).
+   *
+   * query {
+   *   myCart {
+   *     items {
+   *       id addedAt
+   *       course { id title thumbnailUrl price originalPrice isLimitedTimeOffer
+   *                durationLabel totalLectures enrolledCount
+   *                instructor { profile { firstName } } }
+   *     }
+   *     summary { subtotal tax discount total promoCode discountPercentage }
+   *   }
+   * }
+   */
+  @Query(() => CartResponse, { name: 'myCart' })
+  getCart(@CurrentUser() user: User): Promise<CartResponse> {
+    return this.ordersService.getCart(user.id);
+  }
+
+  // ─── Cart Mutations ───────────────────────────────────────────────────────────
+
+  /** "Add to cart" button on course detail page (Image 7) */
+  @Mutation(() => MessageResponse)
+  addToCart(
+    @Args('input') input: AddToCartInput,
+    @CurrentUser() user: User,
+  ): Promise<MessageResponse> {
+    return this.ordersService.addToCart(input, user);
+  }
+
+  /** Trash icon on cart item (Image 6) */
+  @Mutation(() => MessageResponse)
+  removeFromCart(
+    @Args('courseId') courseId: string,
+    @CurrentUser() user: User,
+  ): Promise<MessageResponse> {
+    return this.ordersService.removeFromCart(courseId, user.id);
+  }
+
+  /** "Empty cart" button (Image 6) */
+  @Mutation(() => MessageResponse)
+  clearCart(@CurrentUser() user: User): Promise<MessageResponse> {
+    return this.ordersService.clearCart(user.id);
+  }
+
+  /**
+   * applyPromoCode — promo code input (Image 6: "WONDER10 Applied").
+   *
+   * mutation {
+   *   applyPromoCode(code: "WONDER10") {
+   *     valid message discountValue discountType
+   *     cartSummary { subtotal tax discount discountPercentage total }
+   *   }
+   * }
+   */
+  @Mutation(() => PromoCodeResponse)
+  applyPromoCode(
+    @Args('code') code: string,
+    @CurrentUser() user: User,
+  ): Promise<PromoCodeResponse> {
+    return this.ordersService.applyPromoCode(code, user.id);
+  }
+
+  // ─── Checkout ─────────────────────────────────────────────────────────────────
+
+  /**
+   * initiateCheckout — "Make payment" / "Connect to PayPal" (Images 3, 4, 5).
+   *
+   * mutation {
+   *   initiateCheckout(input: {
+   *     firstName: "John" lastName: "Doe" country: "US" zipCode: "110097"
+   *     paymentMethod: PAYPAL promoCode: "WONDER10"
+   *   }) {
+   *     orderId paypalApprovalUrl
+   *   }
+   * }
+   */
+  @Mutation(() => CheckoutResult)
+  async initiateCheckout(
+    @Args('input') input: CheckoutInput,
+    @CurrentUser() user: User,
+  ): Promise<CheckoutResult> {
+    return this.ordersService.initiateCheckout(input, user);
+  }
+
+  /**
+   * confirmPayPalPayment — called after PayPal redirects back.
+   * Captures payment, grants course access, sends receipt email (Image 2).
+   */
+  @Mutation(() => Order)
+  confirmPayPalPayment(
+    @Args('orderId') orderId: string,
+    @Args('paypalOrderId') paypalOrderId: string,
+  ): Promise<Order> {
+    return this.ordersService.confirmPayPalPayment(orderId, paypalOrderId);
+  }
+
+  /**
+   * confirmCreditCardPayment — called after frontend processes the card.
+   */
+  @Mutation(() => Order)
+  confirmCreditCardPayment(
+    @Args('orderId') orderId: string,
+    @Args('paymentReference') paymentReference: string,
+  ): Promise<Order> {
+    return this.ordersService.confirmCreditCardPayment(orderId, paymentReference);
+  }
+
+  // ─── Order History ────────────────────────────────────────────────────────────
+
+  /**
+   * myOrders — purchase history.
+   *
+   * query {
+   *   myOrders {
+   *     orders {
+   *       id orderNumber createdAt total status
+   *       items { course { id title thumbnailUrl durationLabel totalLectures enrolledCount } pricePaid }
+   *     }
+   *     total totalPages hasNextPage
+   *   }
+   * }
+   */
+  @Query(() => PaginatedOrdersResponse, { name: 'myOrders' })
+  getMyOrders(
+    @CurrentUser() user: User,
+    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
+    @Args('limit', { type: () => Int, defaultValue: 10 }) limit: number,
+  ): Promise<PaginatedOrdersResponse> {
+    return this.ordersService.getMyOrders(user.id, page, limit);
+  }
+
+  /**
+   * order — single order by ID — powers the Payment Success page (Image 2).
+   */
+  @Query(() => Order, { name: 'order' })
+  getOrder(
+    @Args('orderId') orderId: string,
+    @CurrentUser() user: User,
+  ): Promise<Order> {
+    return this.ordersService.getOrderById(orderId, user.id);
+  }
+
+  // ─── Admin ────────────────────────────────────────────────────────────────────
+
+  /** Admin creates promo codes like "WONDER10" (Image 6) */
+  @Roles(UserRole.ADMIN)
+  @Mutation(() => PromoCode)
+  createPromoCode(
+    @Args('code') code: string,
+    @Args('discountType') discountType: DiscountType,
+    @Args('discountValue') discountValue: number,
+    @Args('expiresAt', { nullable: true }) expiresAt?: Date,
+    @Args('maxUses', { type: () => Int, nullable: true }) maxUses?: number,
+  ): Promise<PromoCode> {
+    return this.ordersService.adminCreatePromoCode(
+      code,
+      discountType,
+      discountValue,
+      expiresAt,
+      maxUses,
+    );
+  }
+}

@@ -16,6 +16,7 @@ import { AppResolver } from './app.resolver';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { NotificationSettingsModule } from "./modules/notifications/notification.settings.module"
+import { LiveSessionsModule } from './modules/live-sessions/live-session.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { NotificationSettingsModule } from "./modules/notifications/notification
     AuthModule,
     UsersModule,
     NotificationSettingsModule,
+    LiveSessionsModule,
   ],
   providers: [AppResolver],
 })

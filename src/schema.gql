@@ -2,6 +2,12 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+input AddSessionLinkInput {
+  sessionId: String!
+  title: String!
+  url: String!
+}
+
 type AuthResponse {
   accessToken: String!
   user: User!
@@ -13,12 +19,90 @@ input ChangePasswordInput {
   newPassword: String!
 }
 
+type Course {
+  category: CourseCategory
+  createdAt: DateTime!
+  deletedAt: DateTime
+  description: String
+  downloadableResources: Int!
+  durationLabel: String!
+  enrolledCount: Int!
+  hasCertificate: Boolean!
+  hasLifetimeAccess: Boolean!
+  hasMobileAccess: Boolean!
+  id: ID!
+  instructor: User!
+  isFree: Boolean!
+  isLimitedTimeOffer: Boolean!
+  originalPrice: Float
+  price: Float!
+  promoVideoPlaybackId: String
+  rating: Float!
+  ratingCount: Int!
+  sections: [CourseSection!]
+  slug: String!
+  status: CourseStatus!
+  thumbnailUrl: String
+  title: String!
+  totalDurationSeconds: Int!
+  totalLectures: Int!
+  updatedAt: DateTime!
+}
+
+type CourseCategory {
+  courseCount: Int!
+  createdAt: DateTime!
+  description: String
+  iconUrl: String
+  id: ID!
+  name: String!
+  updatedAt: DateTime!
+}
+
+type CourseLecture {
+  content: String
+  createdAt: DateTime!
+  durationLabel: String!
+  durationSeconds: Int!
+  id: ID!
+  isPreview: Boolean!
+  muxPlaybackId: String
+  order: Int!
+  playbackUrl: String
+  title: String!
+  type: LectureType!
+  updatedAt: DateTime!
+}
+
+type CourseSection {
+  course: Course!
+  createdAt: DateTime!
+  id: ID!
+  lectureCount: Int!
+  lectures: [CourseLecture!]
+  order: Int!
+  title: String!
+  updatedAt: DateTime!
+}
+
+enum CourseStatus {
+  ARCHIVED
+  DRAFT
+  PUBLISHED
+}
+
 input CreateAdminInput {
   adminSecret: String!
   email: String!
   firstName: String!
   lastName: String!
   password: String!
+}
+
+input CreateLiveSessionInput {
+  description: String
+  scheduledAt: String!
+  title: String!
 }
 
 """
@@ -28,6 +112,59 @@ scalar DateTime
 
 input ForgotPasswordInput {
   email: String!
+}
+
+enum LectureType {
+  QUIZ
+  READING
+  VIDEO
+}
+
+type LiveSession {
+  createdAt: DateTime!
+  description: String
+  endedAt: DateTime
+  host: User!
+  id: ID!
+  muxAssetId: String
+  muxPlaybackId: String
+  playbackUrl: String
+  resources: [LiveSessionResource!]
+  scheduledAt: DateTime!
+  startedAt: DateTime
+  status: LiveSessionStatus!
+  thumbnailFallback: String
+  thumbnailUrl: String
+  title: String!
+  updatedAt: DateTime!
+  viewerCount: Int!
+}
+
+input LiveSessionPaginationInput {
+  limit: Int! = 12
+  page: Int! = 1
+}
+
+type LiveSessionResource {
+  createdAt: DateTime!
+  fileSize: Float
+  id: ID!
+  title: String!
+  type: ResourceType!
+  url: String!
+}
+
+enum LiveSessionStatus {
+  CANCELLED
+  ENDED
+  LIVE
+  SCHEDULED
+}
+
+type LiveSessionsPageResponse {
+  liveNow: [LiveSession!]!
+  recordings: PaginatedLiveSessionsResponse!
+  upcoming: PaginatedLiveSessionsResponse!
 }
 
 input LoginInput {
@@ -42,13 +179,16 @@ type MessageResponse {
 
 type Mutation {
   activateUser(userId: String!): MessageResponse!
+  addSessionLink(input: AddSessionLinkInput!): LiveSessionResource!
 
   """Login as an admin"""
   adminLogin(input: LoginInput!): AuthResponse!
+  cancelLiveSession(sessionId: String!): MessageResponse!
   changePassword(input: ChangePasswordInput!): MessageResponse!
 
   """Create an admin account — requires ADMIN_CREATION_SECRET"""
   createAdmin(input: CreateAdminInput!): MessageResponse!
+  createLiveSession(input: CreateLiveSessionInput!): LiveSession!
 
   """Login as an Creator"""
   creatorLogin(input: LoginInput!): AuthResponse!
@@ -57,16 +197,22 @@ type Mutation {
   creatorRegister(input: RegisterInput!): MessageResponse!
   deactivateUser(userId: String!): MessageResponse!
   deleteAccount: MessageResponse!
+  endLiveSession(sessionId: String!): LiveSession!
 
   """Send a password reset email"""
   forgotPassword(input: ForgotPasswordInput!): MessageResponse!
+  goLive(sessionId: String!): LiveSession!
   logoutFromAllDevices: MessageResponse!
+  registerForSession(sessionId: String!): MessageResponse!
+  removeSessionResource(resourceId: String!): MessageResponse!
 
   """Resend email verification link"""
   resendVerificationEmail(email: String!): MessageResponse!
 
   """Reset password using token from email"""
   resetPassword(input: ResetPasswordInput!): MessageResponse!
+  unregisterFromSession(sessionId: String!): MessageResponse!
+  updateLiveSession(input: UpdateLiveSessionInput!): LiveSession!
   updateNotificationSettings(input: UpdateNotificationSettingsInput!): NotificationSettings!
   updateProfile(input: UpdateProfileInput!): UserProfile!
 
@@ -88,6 +234,21 @@ type NotificationSettings {
   updatedAt: DateTime!
 }
 
+type OrderItem {
+  course: Course!
+  createdAt: DateTime!
+  id: ID!
+  pricePaid: Float!
+}
+
+type PaginatedLiveSessionsResponse {
+  hasNextPage: Boolean!
+  page: Int!
+  sessions: [LiveSession!]!
+  total: Int!
+  totalPages: Int!
+}
+
 type PaginatedUsersResponse {
   hasNextPage: Boolean!
   hasPreviousPage: Boolean!
@@ -106,9 +267,19 @@ input PaginationInput {
 }
 
 type Query {
+  allUpcomingSessions(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
   health: String!
+  isRegistered(sessionId: String!): Boolean!
+  liveNow: [LiveSession!]!
+  liveSession(id: String!): LiveSession!
+  liveSessionsPage(recordingsInput: LiveSessionPaginationInput! = {}, upcomingInput: LiveSessionPaginationInput! = {}): LiveSessionsPageResponse!
   me: User!
+  myCreatedSessions(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
+  myRegistrations: [LiveSession!]!
   notificationSettings: NotificationSettings!
+  pastRecordings(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
+  streamKey(sessionId: String!): StreamKeyResponse!
+  upcomingSessions(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
   user(id: String!): User!
   users(input: PaginationInput! = {}): PaginatedUsersResponse!
 }
@@ -123,6 +294,23 @@ input RegisterInput {
 input ResetPasswordInput {
   newPassword: String!
   token: String!
+}
+
+enum ResourceType {
+  FILE
+  LINK
+}
+
+type StreamKeyResponse {
+  sessionId: String!
+  streamKey: String!
+}
+
+input UpdateLiveSessionInput {
+  description: String
+  id: String!
+  scheduledAt: String
+  title: String
 }
 
 input UpdateNotificationSettingsInput {
