@@ -1,0 +1,1817 @@
+# ============================================================
+# WWS — GraphQL Playground Test Queries & Mutations
+# ============================================================
+# Playground: http://localhost:4000/graphql
+#
+# HOW TO USE:
+# 1. Copy any block into the playground left panel
+# 2. For mutations that need a token, paste it in:
+#    HTTP Headers (bottom left) → { "Authorization": "Bearer YOUR_TOKEN" }
+#
+# TEST CREDENTIALS (from seed):
+#   Admin:   admin@wws.com       / Admin1234!
+#   Creator: janedoe@wws.com     / Creator1234!
+#   Creator: mikeobi@wws.com     / Creator1234!
+#   Student: alice@example.com   / Student1234!
+#   Student: bob@example.com     / Student1234!
+#   Student: chioma@example.com  / Student1234!
+# ============================================================
+
+
+# ============================================================
+# SECTION 1 — AUTH
+# ============================================================
+
+# ── Register a new student ──────────────────────────────────
+mutation UserRegister {
+  userRegister(input: {
+    email: "newstudent@example.com"
+    password: "Password1!"
+    firstName: "New"
+    lastName: "Student"
+  }) {
+    success
+    message
+  }
+}
+
+# ── Register a new creator ──────────────────────────────────
+mutation CreatorRegister {
+  creatorRegister(input: {
+    email: "newcreator@example.com"
+    password: "Password1!"
+    firstName: "New"
+    lastName: "Creator"
+  }) {
+    success
+    message
+  }
+}
+
+# ── Student login ────────────────────────────────────────────
+# Use this token for all USER-level queries below
+mutation UserLogin {
+  userLogin(input: {
+    email: "alice@example.com"
+    password: "Student1234!"
+  }) {
+    accessToken
+    user {
+      id
+      email
+      role
+      isEmailVerified
+      profile {
+        firstName
+        lastName
+        avatar
+      }
+    }
+  }
+}
+
+# ── Creator login ────────────────────────────────────────────
+# Use this token for all CREATOR-level queries below
+mutation CreatorLogin {
+  creatorLogin(input: {
+    email: "janedoe@wws.com"
+    password: "Creator1234!"
+  }) {
+    accessToken
+    user {
+      id
+      email
+      role
+      profile {
+        firstName
+        lastName
+        avatar
+      }
+    }
+  }
+}
+
+# ── Admin login ──────────────────────────────────────────────
+# Use this token for all ADMIN-level queries below
+mutation AdminLogin {
+  adminLogin(input: {
+    email: "admin@wws.com"
+    password: "Admin1234!"
+  }) {
+    accessToken
+    user {
+      id
+      email
+      role
+    }
+  }
+}
+
+# ── Forgot password ──────────────────────────────────────────
+mutation ForgotPassword {
+  forgotPassword(input: { email: "alice@example.com" }) {
+    success
+    message
+  }
+}
+
+# ── Reset password ───────────────────────────────────────────
+# (Use the token received in the password reset email)
+mutation ResetPassword {
+  resetPassword(input: {
+    token: "paste-token-from-email-here"
+    newPassword: "NewPassword1!"
+  }) {
+    success
+    message
+  }
+}
+
+# ── Resend verification email ────────────────────────────────
+mutation ResendVerification {
+  resendVerificationEmail(email: "newstudent@example.com") {
+    success
+    message
+  }
+}
+
+# ── Create admin account ─────────────────────────────────────
+# Requires ADMIN_CREATION_SECRET from your .env
+mutation CreateAdmin {
+  createAdmin(input: {
+    email: "admin2@wws.com"
+    password: "Admin1234!"
+    firstName: "Second"
+    lastName: "Admin"
+    adminSecret: "some-very-long-random-string-for-admin-creation"
+  }) {
+    success
+    message
+  }
+}
+
+
+# ============================================================
+# SECTION 2 — USERS & PROFILE
+# Requires: Authorization header with student/creator token
+# ============================================================
+
+# ── Get current user ─────────────────────────────────────────
+query Me {
+  me {
+    id
+    email
+    role
+    provider
+    isEmailVerified
+    isActive
+    createdAt
+    profile {
+      firstName
+      lastName
+      fullName
+      avatar
+      bio
+      country
+    }
+    notificationSettings {
+      newCourses
+      liveSessionReminders
+      communityMentions
+      platformUpdates
+      mobileAppAlerts
+    }
+  }
+}
+
+# ── Update profile ───────────────────────────────────────────
+mutation UpdateProfile {
+  updateProfile(input: {
+    firstName: "Alice"
+    lastName: "Johnson"
+    bio: "Aspiring filmmaker and lighting enthusiast"
+    country: "US"
+  }) {
+    firstName
+    lastName
+    bio
+    country
+    avatar
+  }
+}
+
+# ── Change password ──────────────────────────────────────────
+mutation ChangePassword {
+  changePassword(input: {
+    currentPassword: "Student1234!"
+    newPassword: "NewStudent1234!"
+    confirmPassword: "NewStudent1234!"
+  }) {
+    success
+    message
+  }
+}
+
+# ── Logout from all devices ──────────────────────────────────
+mutation LogoutFromAllDevices {
+  logoutFromAllDevices {
+    success
+    message
+  }
+}
+
+# ── Delete account (soft delete) ────────────────────────────
+mutation DeleteAccount {
+  deleteAccount {
+    success
+    message
+  }
+}
+
+# ── My login streak ──────────────────────────────────────────
+query MyStreak {
+  myStreak {
+    currentStreak
+    longestStreak
+    lastLoginDate
+  }
+}
+
+# ── Admin: list all users ────────────────────────────────────
+# Requires: Admin token
+query ListUsers {
+  users(input: { page: 1, limit: 20 }) {
+    users {
+      id
+      email
+      role
+      isActive
+      isEmailVerified
+      createdAt
+      profile {
+        firstName
+        lastName
+        avatar
+      }
+    }
+    total
+    totalPages
+    hasNextPage
+  }
+}
+
+# ── Admin: search users ──────────────────────────────────────
+query SearchUsers {
+  users(input: { page: 1, limit: 10, search: "alice" }) {
+    users {
+      id
+      email
+      role
+      profile { firstName lastName }
+    }
+    total
+  }
+}
+
+# ── Admin: get user by ID ────────────────────────────────────
+# Replace the id with a real UUID from ListUsers above
+query GetUserById {
+  user(id: "paste-user-uuid-here") {
+    id
+    email
+    role
+    isActive
+    profile { firstName lastName avatar bio country }
+  }
+}
+
+# ── Admin: deactivate user ───────────────────────────────────
+mutation DeactivateUser {
+  deactivateUser(userId: "paste-user-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Admin: activate user ─────────────────────────────────────
+mutation ActivateUser {
+  activateUser(userId: "paste-user-uuid-here") {
+    success
+    message
+  }
+}
+
+
+# ============================================================
+# SECTION 3 — NOTIFICATIONS
+# Requires: Authorization header
+# ============================================================
+
+# ── Get notification settings ────────────────────────────────
+query NotificationSettings {
+  notificationSettings {
+    id
+    newCourses
+    liveSessionReminders
+    communityMentions
+    platformUpdates
+    mobileAppAlerts
+    updatedAt
+  }
+}
+
+# ── Update notification settings ─────────────────────────────
+mutation UpdateNotificationSettings {
+  updateNotificationSettings(input: {
+    newCourses: true
+    liveSessionReminders: true
+    communityMentions: false
+    platformUpdates: false
+    mobileAppAlerts: true
+  }) {
+    newCourses
+    liveSessionReminders
+    communityMentions
+    platformUpdates
+    mobileAppAlerts
+  }
+}
+
+# ── Get in-app notifications ─────────────────────────────────
+query GetNotifications {
+  notifications(page: 1, limit: 20) {
+    notifications {
+      id
+      type
+      title
+      body
+      isRead
+      metadata
+      createdAt
+    }
+    total
+    unreadCount
+  }
+}
+
+# ── Unread count (nav bell badge) ────────────────────────────
+query UnreadCount {
+  unreadCount
+}
+
+# ── Mark one notification as read ───────────────────────────
+mutation MarkNotificationRead {
+  markNotificationRead(notificationId: "paste-notification-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Mark all notifications as read ──────────────────────────
+mutation MarkAllNotificationsRead {
+  markAllNotificationsRead {
+    success
+    message
+  }
+}
+
+
+# ============================================================
+# SECTION 4 — COURSES (Public)
+# No auth required for browse queries
+# ============================================================
+
+# ── Browse all published courses ─────────────────────────────
+query BrowseCourses {
+  courses(filter: { page: 1, limit: 9 }) {
+    courses {
+      id
+      title
+      slug
+      price
+      isFree
+      originalPrice
+      isLimitedTimeOffer
+      thumbnailUrl
+      rating
+      ratingCount
+      enrolledCount
+      durationLabel
+      totalLectures
+      status
+      instructor {
+        profile { firstName lastName avatar }
+      }
+      category { name }
+    }
+    total
+    totalPages
+    hasNextPage
+    totalFree
+    totalPaid
+  }
+}
+
+# ── Search courses ────────────────────────────────────────────
+query SearchCourses {
+  courses(filter: { page: 1, limit: 9, search: "lighting" }) {
+    courses {
+      id
+      title
+      slug
+      price
+      isFree
+      rating
+      enrolledCount
+    }
+    total
+  }
+}
+
+# ── Filter free courses only ─────────────────────────────────
+query FreeCourses {
+  courses(filter: { page: 1, limit: 9, isFree: true }) {
+    courses {
+      id
+      title
+      price
+      isFree
+      enrolledCount
+    }
+    totalFree
+    totalPaid
+  }
+}
+
+# ── Filter paid courses only ─────────────────────────────────
+query PaidCourses {
+  courses(filter: { page: 1, limit: 9, isFree: false }) {
+    courses {
+      id
+      title
+      price
+      isFree
+      rating
+    }
+    totalPaid
+  }
+}
+
+# ── Sort by rating ────────────────────────────────────────────
+query CoursesSortedByRating {
+  courses(filter: { page: 1, limit: 9, sortBy: "rating", sortOrder: "DESC" }) {
+    courses {
+      id
+      title
+      rating
+      ratingCount
+    }
+  }
+}
+
+# ── Course detail by slug ────────────────────────────────────
+query CourseDetail {
+  course(slug: "lighting-101-for-creators") {
+    id
+    title
+    slug
+    description
+    price
+    originalPrice
+    isLimitedTimeOffer
+    thumbnailUrl
+    totalDurationSeconds
+    durationLabel
+    totalLectures
+    downloadableResources
+    hasCertificate
+    hasLifetimeAccess
+    hasMobileAccess
+    enrolledCount
+    rating
+    ratingCount
+    status
+    instructor {
+      id
+      profile { firstName lastName avatar bio }
+    }
+    category { id name }
+    sections {
+      id
+      title
+      order
+      lectureCount
+      lectures {
+        id
+        title
+        type
+        durationLabel
+        durationSeconds
+        isPreview
+        order
+        muxPlaybackId
+      }
+    }
+  }
+}
+
+# ── Related courses ───────────────────────────────────────────
+query RelatedCourses {
+  relatedCourses(courseId: "paste-course-uuid-here", limit: 3) {
+    id
+    title
+    slug
+    price
+    rating
+    thumbnailUrl
+    instructor { profile { firstName } }
+  }
+}
+
+# ── Course categories ─────────────────────────────────────────
+query Categories {
+  categories {
+    id
+    name
+    description
+    iconUrl
+    courseCount
+  }
+}
+
+# ── Check enrollment status ───────────────────────────────────
+# Requires: Auth token
+query IsEnrolled {
+  isEnrolled(courseId: "paste-course-uuid-here")
+}
+
+# ── My enrollments ────────────────────────────────────────────
+# Requires: Auth token
+query MyEnrollments {
+  myEnrollments {
+    id
+    title
+    slug
+    thumbnailUrl
+    rating
+    durationLabel
+    totalLectures
+    instructor { profile { firstName } }
+  }
+}
+
+# ── Enroll in a free course ───────────────────────────────────
+# Requires: Auth token
+mutation EnrollFree {
+  enrollFree(courseId: "paste-free-course-uuid-here") {
+    success
+    message
+  }
+}
+
+
+# ============================================================
+# SECTION 5 — COURSE PLAYBACK & PROGRESS
+# Requires: Auth token (enrolled user)
+# ============================================================
+
+# ── Get enrolled lecture (access-controlled playback URL) ────
+query EnrolledLecture {
+  enrolledLecture(lectureId: "paste-lecture-uuid-here") {
+    id
+    title
+    type
+    durationSeconds
+    durationLabel
+    muxPlaybackId
+    playbackUrl
+    content
+    isPreview
+  }
+}
+
+# ── Mark lecture as complete ──────────────────────────────────
+mutation MarkLectureComplete {
+  markLectureComplete(lectureId: "paste-lecture-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Get lecture progress for a course ────────────────────────
+query LectureProgress {
+  lectureProgress(courseId: "paste-course-uuid-here") {
+    lectureId
+    completedAt
+  }
+}
+
+# ── Get course downloadable resources ────────────────────────
+query CourseResources {
+  courseResources(courseId: "paste-course-uuid-here") {
+    id
+    title
+    url
+    fileType
+    fileSize
+    createdAt
+  }
+}
+
+# ── Submit a course review ────────────────────────────────────
+# Requires: Auth token (must be enrolled)
+mutation SubmitReview {
+  submitReview(
+    courseId: "paste-course-uuid-here"
+    rating: 5
+    comment: "Excellent course — completely changed how I approach lighting."
+  ) {
+    id
+    rating
+    comment
+    createdAt
+    user { profile { firstName lastName } }
+  }
+}
+
+# ── Get course reviews ────────────────────────────────────────
+query CourseReviews {
+  courseReviews(courseId: "paste-course-uuid-here") {
+    id
+    rating
+    comment
+    createdAt
+    user { profile { firstName lastName avatar } }
+  }
+}
+
+
+# ============================================================
+# SECTION 6 — COURSES (Creator)
+# Requires: Creator token
+# ============================================================
+
+# ── Create a course draft ─────────────────────────────────────
+mutation CreateCourse {
+  createCourse(input: {
+    title: "My New Course"
+    description: "A comprehensive course about something amazing"
+    price: 49.99
+    originalPrice: 79.99
+    isLimitedTimeOffer: true
+    hasCertificate: true
+    hasLifetimeAccess: true
+    hasMobileAccess: true
+  }) {
+    id
+    title
+    slug
+    status
+  }
+}
+
+# ── Update a course ───────────────────────────────────────────
+mutation UpdateCourse {
+  updateCourse(input: {
+    id: "paste-course-uuid-here"
+    title: "My Updated Course Title"
+    description: "Updated description"
+    price: 39.99
+  }) {
+    id
+    title
+    slug
+    price
+    status
+  }
+}
+
+# ── Publish a course ──────────────────────────────────────────
+mutation PublishCourse {
+  publishCourse(courseId: "paste-course-uuid-here") {
+    id
+    title
+    status
+  }
+}
+
+# ── Unpublish a course ────────────────────────────────────────
+mutation UnpublishCourse {
+  unpublishCourse(courseId: "paste-course-uuid-here") {
+    id
+    title
+    status
+  }
+}
+
+# ── Delete a course ───────────────────────────────────────────
+mutation DeleteCourse {
+  deleteCourse(courseId: "paste-course-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Create a section ──────────────────────────────────────────
+mutation CreateSection {
+  createSection(input: {
+    courseId: "paste-course-uuid-here"
+    title: "Getting Started"
+    order: 1
+  }) {
+    id
+    title
+    order
+  }
+}
+
+# ── Delete a section ──────────────────────────────────────────
+mutation DeleteSection {
+  deleteSection(sectionId: "paste-section-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Reorder sections ──────────────────────────────────────────
+mutation ReorderSections {
+  reorderSections(
+    courseId: "paste-course-uuid-here"
+    orderedIds: ["section-id-1", "section-id-2", "section-id-3"]
+  ) {
+    success
+    message
+  }
+}
+
+# ── Create a lecture ──────────────────────────────────────────
+mutation CreateLecture {
+  createLecture(input: {
+    sectionId: "paste-section-uuid-here"
+    title: "Introduction to the topic"
+    type: VIDEO
+    order: 1
+    isPreview: true
+    durationSeconds: 0
+  }) {
+    id
+    title
+    type
+    order
+    isPreview
+  }
+}
+
+# ── Create a reading lecture ──────────────────────────────────
+mutation CreateReadingLecture {
+  createLecture(input: {
+    sectionId: "paste-section-uuid-here"
+    title: "Course Notes — Chapter 1"
+    type: READING
+    order: 2
+    isPreview: false
+    durationSeconds: 0
+    content: "This chapter covers the fundamentals..."
+  }) {
+    id
+    title
+    type
+    content
+  }
+}
+
+# ── Delete a lecture ──────────────────────────────────────────
+mutation DeleteLecture {
+  deleteLecture(lectureId: "paste-lecture-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Reorder lectures ──────────────────────────────────────────
+mutation ReorderLectures {
+  reorderLectures(
+    sectionId: "paste-section-uuid-here"
+    orderedIds: ["lecture-id-1", "lecture-id-2", "lecture-id-3"]
+  ) {
+    success
+    message
+  }
+}
+
+# ── Get Mux direct upload URL ─────────────────────────────────
+# Step 1: get the upload URL
+# Step 2: PUT your video file to the uploadUrl directly from the frontend
+# Step 3: the Mux webhook auto-updates the lecture (or use setLectureVideo)
+mutation GetMuxUploadUrl {
+  getMuxUploadUrl {
+    uploadId
+    uploadUrl
+  }
+}
+
+# ── Set lecture video manually (fallback if webhook not configured) ──
+mutation SetLectureVideo {
+  setLectureVideo(
+    lectureId: "paste-lecture-uuid-here"
+    muxAssetId: "paste-mux-asset-id"
+    muxPlaybackId: "paste-mux-playback-id"
+    durationSeconds: 1800
+  ) {
+    id
+    title
+    muxPlaybackId
+    durationSeconds
+    durationLabel
+  }
+}
+
+# ── Admin: create category ────────────────────────────────────
+# Requires: Admin token
+mutation CreateCategory {
+  createCategory(name: "Photography", description: "Photography and visual arts") {
+    id
+    name
+    description
+  }
+}
+
+# ── Admin: get all courses (including drafts) ─────────────────
+# Requires: Admin token
+query AdminCourses {
+  adminCourses(filter: { page: 1, limit: 20 }) {
+    courses {
+      id
+      title
+      status
+      price
+      enrolledCount
+      rating
+      instructor { profile { firstName lastName } }
+    }
+    total
+    totalPages
+  }
+}
+
+
+# ============================================================
+# SECTION 7 — CREATOR DASHBOARD
+# Requires: Creator token
+# ============================================================
+
+# ── Dashboard stats ───────────────────────────────────────────
+query CreatorDashboard {
+  creatorDashboard {
+    totalStudents
+    totalEarnings
+    totalCourses
+    totalLiveSessions
+  }
+}
+
+# ── Earnings chart — weekly ───────────────────────────────────
+query EarningsChartWeek {
+  earningsChart(period: "week") {
+    date
+    amount
+  }
+}
+
+# ── Earnings chart — monthly ──────────────────────────────────
+query EarningsChartMonth {
+  earningsChart(period: "month") {
+    date
+    amount
+  }
+}
+
+# ── Earnings chart — yearly ───────────────────────────────────
+query EarningsChartYear {
+  earningsChart(period: "year") {
+    date
+    amount
+  }
+}
+
+# ── Recent enrollments ────────────────────────────────────────
+query RecentEnrollments {
+  recentEnrollments(limit: 10) {
+    enrolledAt
+    isPaid
+    course { id title thumbnailUrl }
+    user { profile { firstName lastName avatar } }
+  }
+}
+
+# ── Top courses ───────────────────────────────────────────────
+query TopCourses {
+  topCourses(limit: 5) {
+    id
+    title
+    thumbnailUrl
+    enrolledCount
+    rating
+    price
+    isFree
+  }
+}
+
+# ── Creator public profile (no auth required) ─────────────────
+query CreatorPublicProfile {
+  creatorProfile(userId: "paste-creator-uuid-here") {
+    user {
+      profile { firstName lastName avatar bio }
+    }
+    totalStudents
+    totalCourses
+    avgRating
+    courses {
+      id
+      title
+      price
+      isFree
+      rating
+      thumbnailUrl
+      enrolledCount
+    }
+  }
+}
+
+
+# ============================================================
+# SECTION 8 — CART & ORDERS
+# Requires: Auth token
+# ============================================================
+
+# ── Cart count (nav badge) ────────────────────────────────────
+query CartCount {
+  cartCount
+}
+
+# ── View my cart ──────────────────────────────────────────────
+query MyCart {
+  myCart {
+    items {
+      id
+      addedAt
+      course {
+        id
+        title
+        thumbnailUrl
+        price
+        originalPrice
+        isLimitedTimeOffer
+        durationLabel
+        totalLectures
+        enrolledCount
+        instructor { profile { firstName } }
+      }
+    }
+    summary {
+      subtotal
+      tax
+      discount
+      total
+      promoCode
+      discountPercentage
+    }
+  }
+}
+
+# ── Add course to cart ────────────────────────────────────────
+mutation AddToCart {
+  addToCart(input: { courseId: "paste-paid-course-uuid-here" }) {
+    success
+    message
+  }
+}
+
+# ── Remove from cart ──────────────────────────────────────────
+mutation RemoveFromCart {
+  removeFromCart(courseId: "paste-course-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Clear cart ────────────────────────────────────────────────
+mutation ClearCart {
+  clearCart {
+    success
+    message
+  }
+}
+
+# ── Apply promo code ──────────────────────────────────────────
+mutation ApplyPromoCode {
+  applyPromoCode(code: "WONDER10") {
+    valid
+    message
+    discountValue
+    discountType
+    cartSummary {
+      subtotal
+      tax
+      discount
+      discountPercentage
+      total
+    }
+  }
+}
+
+# ── Initiate PayPal checkout ──────────────────────────────────
+# Returns a paypalApprovalUrl — open this in a browser to complete payment
+mutation InitiateCheckout {
+  initiateCheckout(input: {
+    firstName: "Alice"
+    lastName: "Johnson"
+    country: "NG"
+    zipCode: "100001"
+    paymentMethod: PAYPAL
+    promoCode: "WONDER10"
+  }) {
+    orderId
+    paypalApprovalUrl
+  }
+}
+
+# ── Confirm PayPal payment ────────────────────────────────────
+# Called after PayPal redirects back with the paypalOrderId
+mutation ConfirmPayPalPayment {
+  confirmPayPalPayment(
+    orderId: "paste-order-uuid-here"
+    paypalOrderId: "paste-paypal-order-id-here"
+  ) {
+    id
+    orderNumber
+    status
+    total
+  }
+}
+
+# ── My order history ──────────────────────────────────────────
+query MyOrders {
+  myOrders(page: 1, limit: 10) {
+    orders {
+      id
+      orderNumber
+      status
+      paymentMethod
+      subtotal
+      tax
+      discount
+      total
+      promoCode
+      createdAt
+      items {
+        course {
+          id
+          title
+          thumbnailUrl
+          durationLabel
+          totalLectures
+        }
+        pricePaid
+      }
+    }
+    total
+    totalPages
+    hasNextPage
+  }
+}
+
+# ── Get single order ──────────────────────────────────────────
+query GetOrder {
+  order(orderId: "paste-order-uuid-here") {
+    id
+    orderNumber
+    status
+    total
+    createdAt
+    items {
+      course { id title thumbnailUrl }
+      pricePaid
+    }
+  }
+}
+
+# ── Admin: create promo code ──────────────────────────────────
+# Requires: Admin token
+mutation CreatePromoCode {
+  createPromoCode(
+    code: "LAUNCH50"
+    discountType: PERCENTAGE
+    discountValue: 50
+    maxUses: 100
+  ) {
+    id
+    code
+    discountType
+    discountValue
+    maxUses
+  }
+}
+
+
+# ============================================================
+# SECTION 9 — LIVE SESSIONS
+# ============================================================
+
+# ── Full live sessions page (liveNow + upcoming + recordings) ─
+query LiveSessionsPage {
+  liveSessionsPage {
+    liveNow {
+      id
+      title
+      description
+      thumbnailUrl
+      playbackUrl
+      viewerCount
+      startedAt
+      status
+      host { profile { firstName lastName avatar } }
+      resources { id title url type }
+    }
+    upcoming {
+      sessions {
+        id
+        title
+        description
+        thumbnailUrl
+        scheduledAt
+        status
+        host { profile { firstName lastName avatar } }
+      }
+      total
+      totalPages
+      hasNextPage
+    }
+    recordings {
+      sessions {
+        id
+        title
+        thumbnailUrl
+        muxAssetId
+        playbackUrl
+        endedAt
+        host { profile { firstName lastName } }
+      }
+      total
+    }
+  }
+}
+
+# ── All upcoming sessions ─────────────────────────────────────
+query AllUpcomingSessions {
+  allUpcomingSessions(input: { page: 1, limit: 12 }) {
+    sessions {
+      id
+      title
+      scheduledAt
+      thumbnailUrl
+      host { profile { firstName lastName } }
+    }
+    total
+    totalPages
+    hasNextPage
+  }
+}
+
+# ── Live now only ─────────────────────────────────────────────
+query LiveNow {
+  liveNow {
+    id
+    title
+    playbackUrl
+    viewerCount
+    startedAt
+    host { profile { firstName lastName avatar } }
+  }
+}
+
+# ── Upcoming sessions only ────────────────────────────────────
+query UpcomingSessions {
+  upcomingSessions(input: { page: 1, limit: 12 }) {
+    sessions {
+      id
+      title
+      scheduledAt
+      host { profile { firstName lastName } }
+    }
+    total
+  }
+}
+
+# ── Past recordings only ──────────────────────────────────────
+query PastRecordings {
+  pastRecordings(input: { page: 1, limit: 12 }) {
+    sessions {
+      id
+      title
+      muxAssetId
+      playbackUrl
+      endedAt
+      host { profile { firstName } }
+    }
+    total
+  }
+}
+
+# ── Single session detail ─────────────────────────────────────
+query LiveSession {
+  liveSession(id: "paste-session-uuid-here") {
+    id
+    title
+    description
+    thumbnailUrl
+    status
+    scheduledAt
+    startedAt
+    endedAt
+    muxPlaybackId
+    playbackUrl
+    viewerCount
+    host {
+      id
+      profile { firstName lastName avatar bio }
+    }
+    resources {
+      id
+      title
+      url
+      type
+    }
+  }
+}
+
+# ── Register for a session ────────────────────────────────────
+# Requires: Auth token
+mutation RegisterForSession {
+  registerForSession(sessionId: "paste-session-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Unregister from a session ─────────────────────────────────
+mutation UnregisterFromSession {
+  unregisterFromSession(sessionId: "paste-session-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── My registrations ──────────────────────────────────────────
+query MyRegistrations {
+  myRegistrations {
+    id
+    title
+    scheduledAt
+    status
+    thumbnailUrl
+    host { profile { firstName lastName } }
+  }
+}
+
+# ── Check if registered ───────────────────────────────────────
+query IsRegistered {
+  isRegistered(sessionId: "paste-session-uuid-here")
+}
+
+# ── Creator: my created sessions ─────────────────────────────
+# Requires: Creator token
+query MyCreatedSessions {
+  myCreatedSessions(input: { page: 1, limit: 10 }) {
+    sessions {
+      id
+      title
+      status
+      scheduledAt
+      viewerCount
+      resources { id title url type }
+    }
+    total
+    totalPages
+  }
+}
+
+# ── Creator: get stream key (for OBS setup) ───────────────────
+# Requires: Creator token
+query StreamKey {
+  streamKey(sessionId: "paste-session-uuid-here") {
+    sessionId
+    streamKey
+  }
+}
+
+# ── Creator: create a live session ───────────────────────────
+mutation CreateLiveSession {
+  createLiveSession(input: {
+    title: "Live Workshop — Camera Basics"
+    description: "A beginner-friendly live session on camera settings"
+    scheduledAt: "2026-05-10T18:00:00Z"
+  }) {
+    id
+    title
+    status
+    scheduledAt
+    muxPlaybackId
+  }
+}
+
+# ── Creator: update a live session ───────────────────────────
+mutation UpdateLiveSession {
+  updateLiveSession(input: {
+    id: "paste-session-uuid-here"
+    title: "Updated Session Title"
+    scheduledAt: "2026-05-15T18:00:00Z"
+  }) {
+    id
+    title
+    scheduledAt
+  }
+}
+
+# ── Creator: go live ──────────────────────────────────────────
+mutation GoLive {
+  goLive(sessionId: "paste-session-uuid-here") {
+    id
+    title
+    status
+    startedAt
+    muxPlaybackId
+    playbackUrl
+  }
+}
+
+# ── Creator: end session ──────────────────────────────────────
+mutation EndLiveSession {
+  endLiveSession(sessionId: "paste-session-uuid-here") {
+    id
+    title
+    status
+    endedAt
+  }
+}
+
+# ── Creator: cancel session ───────────────────────────────────
+mutation CancelSession {
+  cancelLiveSession(sessionId: "paste-session-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Creator: add resource link to session ────────────────────
+mutation AddSessionLink {
+  addSessionLink(input: {
+    sessionId: "paste-session-uuid-here"
+    title: "Session Slides"
+    url: "https://slides.example.com/my-session"
+  }) {
+    id
+    title
+    url
+    type
+  }
+}
+
+# ── Creator: remove session resource ─────────────────────────
+mutation RemoveSessionResource {
+  removeSessionResource(resourceId: "paste-resource-uuid-here") {
+    success
+    message
+  }
+}
+
+
+# ============================================================
+# SECTION 10 — COMMUNITY
+# Requires: Auth token
+# ============================================================
+
+# ── Community feed ────────────────────────────────────────────
+query CommunityFeed {
+  communityFeed(page: 1, limit: 20) {
+    posts {
+      id
+      body
+      mediaUrl
+      mediaType
+      likeCount
+      commentCount
+      createdAt
+      author {
+        id
+        profile { firstName lastName avatar }
+      }
+    }
+    total
+    totalPages
+    hasNextPage
+  }
+}
+
+# ── Get single post ───────────────────────────────────────────
+query GetPost {
+  post(postId: "paste-post-uuid-here") {
+    id
+    body
+    mediaUrl
+    mediaType
+    likeCount
+    commentCount
+    createdAt
+    author { profile { firstName lastName avatar } }
+  }
+}
+
+# ── Create a post ─────────────────────────────────────────────
+mutation CreatePost {
+  createPost(input: {
+    body: "Just finished my first professional shoot using techniques from the Lighting 101 course. The difference is unreal!"
+  }) {
+    id
+    body
+    createdAt
+    author { profile { firstName } }
+  }
+}
+
+# ── Edit a post ───────────────────────────────────────────────
+mutation EditPost {
+  editPost(input: {
+    postId: "paste-post-uuid-here"
+    body: "Updated post content"
+  }) {
+    id
+    body
+    updatedAt
+  }
+}
+
+# ── Delete a post ─────────────────────────────────────────────
+mutation DeletePost {
+  deletePost(postId: "paste-post-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Like a post ───────────────────────────────────────────────
+mutation LikePost {
+  likePost(postId: "paste-post-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Unlike a post ─────────────────────────────────────────────
+mutation UnlikePost {
+  unlikePost(postId: "paste-post-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Check if post is liked ────────────────────────────────────
+query IsPostLiked {
+  isPostLiked(postId: "paste-post-uuid-here")
+}
+
+# ── Add a comment ─────────────────────────────────────────────
+mutation AddComment {
+  addComment(input: {
+    postId: "paste-post-uuid-here"
+    body: "This is a great post! Really helpful."
+  }) {
+    id
+    body
+    createdAt
+    author { profile { firstName lastName } }
+  }
+}
+
+# ── Delete a comment ──────────────────────────────────────────
+mutation DeleteComment {
+  deleteComment(commentId: "paste-comment-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Get comments on a post ────────────────────────────────────
+query GetComments {
+  comments(postId: "paste-post-uuid-here", page: 1, limit: 20) {
+    comments {
+      id
+      body
+      createdAt
+      author { profile { firstName lastName avatar } }
+    }
+    total
+  }
+}
+
+# ── Follow a creator ──────────────────────────────────────────
+mutation FollowCreator {
+  followCreator(creatorId: "paste-creator-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Unfollow a creator ────────────────────────────────────────
+mutation UnfollowCreator {
+  unfollowCreator(creatorId: "paste-creator-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Get followers of a user ───────────────────────────────────
+query GetFollowers {
+  followers(userId: "paste-user-uuid-here") {
+    id
+    createdAt
+    follower { profile { firstName lastName avatar } }
+  }
+}
+
+# ── Get who a user is following ───────────────────────────────
+query GetFollowing {
+  following(userId: "paste-user-uuid-here") {
+    id
+    createdAt
+    following { profile { firstName lastName avatar } }
+  }
+}
+
+# ── Check if following a creator ─────────────────────────────
+query IsFollowing {
+  isFollowing(creatorId: "paste-creator-uuid-here")
+}
+
+
+# ============================================================
+# SECTION 11 — HELP CENTER
+# ============================================================
+
+# ── Get FAQ categories ────────────────────────────────────────
+query FaqCategories {
+  faqCategories {
+    id
+    name
+    iconUrl
+    sortOrder
+  }
+}
+
+# ── Get FAQs (all) ────────────────────────────────────────────
+query AllFaqs {
+  faqs {
+    id
+    question
+    answer
+    sortOrder
+    category { id name }
+  }
+}
+
+# ── Get FAQs by category ─────────────────────────────────────
+query FaqsByCategory {
+  faqs(categoryId: "paste-faq-category-uuid-here") {
+    id
+    question
+    answer
+  }
+}
+
+# ── Search FAQs ───────────────────────────────────────────────
+query SearchFaqs {
+  searchFaqs(query: "refund") {
+    id
+    question
+    answer
+    category { name }
+  }
+}
+
+# ── Submit a support ticket ───────────────────────────────────
+# Requires: Auth token
+mutation SubmitTicket {
+  submitTicket(input: {
+    subject: "Unable to access course after payment"
+    body: "I completed my PayPal payment successfully but I cannot see the course in my enrollments. Order number: #PW-123456"
+  }) {
+    id
+    subject
+    status
+    createdAt
+  }
+}
+
+# ── My support tickets ────────────────────────────────────────
+query MyTickets {
+  myTickets(page: 1, limit: 10) {
+    tickets {
+      id
+      subject
+      status
+      adminReply
+      repliedAt
+      createdAt
+    }
+    total
+    totalPages
+  }
+}
+
+# ── Get single ticket ─────────────────────────────────────────
+query GetMyTicket {
+  myTicket(ticketId: "paste-ticket-uuid-here") {
+    id
+    subject
+    body
+    status
+    adminReply
+    repliedAt
+    createdAt
+  }
+}
+
+# ── Admin: get all tickets ────────────────────────────────────
+# Requires: Admin token
+query AllTickets {
+  allTickets(page: 1, limit: 20) {
+    tickets {
+      id
+      subject
+      status
+      createdAt
+      user { email profile { firstName lastName } }
+      adminReply
+      repliedAt
+    }
+    total
+    totalPages
+  }
+}
+
+# ── Admin: filter tickets by status ──────────────────────────
+query OpenTickets {
+  allTickets(page: 1, limit: 20, status: OPEN) {
+    tickets {
+      id
+      subject
+      status
+      createdAt
+      user { email profile { firstName } }
+    }
+    total
+  }
+}
+
+# ── Admin: reply to a ticket ─────────────────────────────────
+mutation ReplyToTicket {
+  replyToTicket(input: {
+    ticketId: "paste-ticket-uuid-here"
+    reply: "Thank you for reaching out. We have looked into this and your enrollment has been activated manually. You should now have full access."
+  }) {
+    id
+    status
+    adminReply
+    repliedAt
+  }
+}
+
+# ── Admin: update ticket status ──────────────────────────────
+mutation UpdateTicketStatus {
+  updateTicketStatus(ticketId: "paste-ticket-uuid-here", status: CLOSED) {
+    id
+    status
+  }
+}
+
+# ── Get help videos ───────────────────────────────────────────
+query HelpVideos {
+  helpVideos {
+    id
+    title
+    description
+    muxPlaybackId
+    playbackUrl
+    thumbnailUrl
+    durationSeconds
+    category
+    sortOrder
+  }
+}
+
+# ── Get help videos by category ───────────────────────────────
+query HelpVideosByCategory {
+  helpVideos(category: "onboarding") {
+    id
+    title
+    playbackUrl
+    thumbnailUrl
+    durationSeconds
+  }
+}
+
+# ── Admin: create FAQ category ────────────────────────────────
+# Requires: Admin token
+mutation CreateFaqCategory {
+  createFaqCategory(input: {
+    name: "Technical Issues"
+    sortOrder: 5
+  }) {
+    id
+    name
+  }
+}
+
+# ── Admin: create FAQ ─────────────────────────────────────────
+# Requires: Admin token
+mutation CreateFaq {
+  createFaq(input: {
+    question: "How do I watch videos on mobile?"
+    answer: "The platform is fully mobile-responsive. Download our app from the App Store or Google Play for the best experience."
+    categoryId: "paste-faq-category-uuid-here"
+    sortOrder: 3
+  }) {
+    id
+    question
+    answer
+  }
+}
+
+# ── Admin: delete FAQ ─────────────────────────────────────────
+mutation DeleteFaq {
+  deleteFaq(faqId: "paste-faq-uuid-here") {
+    success
+    message
+  }
+}
+
+# ── Admin: create help video ──────────────────────────────────
+mutation CreateHelpVideo {
+  createHelpVideo(
+    title: "How to reset your password"
+    muxPlaybackId: "your_mux_playback_id"
+    description: "A quick walkthrough of the password reset flow"
+    durationSeconds: 90
+    category: "account"
+    sortOrder: 1
+  ) {
+    id
+    title
+    playbackUrl
+    thumbnailUrl
+  }
+}
+
+# ── Admin: delete help video ──────────────────────────────────
+mutation DeleteHelpVideo {
+  deleteHelpVideo(videoId: "paste-video-uuid-here") {
+    success
+    message
+  }
+}
+
+
+# ============================================================
+# SECTION 12 — LIVE CHAT
+# Note: Chat is WebSocket-based (Socket.io), not GraphQL.
+# Use the chatHistory query to load previous messages.
+# Connect to: ws://localhost:4000/chat
+# ============================================================
+
+# ── Get chat history for a session ───────────────────────────
+# Requires: Auth token
+query ChatHistory {
+  chatHistory(sessionId: "paste-session-uuid-here", page: 1, limit: 50) {
+    messages {
+      id
+      body
+      type
+      createdAt
+      user {
+        id
+        profile { firstName lastName avatar }
+      }
+    }
+    total
+  }
+}
+
+
+# ============================================================
+# SECTION 13 — HEALTH CHECK
+# No auth required
+# ============================================================
+
+query Health {
+  health
+}
