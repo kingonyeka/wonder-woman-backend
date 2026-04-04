@@ -8,9 +8,13 @@ import { CourseCategory } from './entities/course-category.entity';
 import { CourseSection } from './entities/course-section.entity';
 import { CourseLecture } from './entities/course-lecture.entity';
 import { CourseEnrollment } from './entities/course-enrollment.entity';
+import { LectureProgress } from './entities/lecture-progress.entity';
+import { CourseResource } from './entities/course-resource.entity';
+import { CourseReview } from './entities/course-review.entity';
 import { CoursesService } from './courses.service';
 import { CoursesResolver } from './courses.resolver';
 import { CoursesController } from './course.controller';
+import { MailModule } from '../../infrastructure/mail/mail.module';
 
 import { MuxModule } from '../../infrastructure/mux/mux.module';
 import { CloudinaryModule } from '../../infrastructure/cloudinary/cloudinary.module';
@@ -24,12 +28,16 @@ import { AuthModule } from '../auth/auth.module';
       CourseSection,
       CourseLecture,
       CourseEnrollment,
+      LectureProgress,
+      CourseResource,
+      CourseReview,
     ]),
 
     MulterModule.register({ storage: memoryStorage() }),
     MuxModule,
     CloudinaryModule,
     AuthModule,
+    MailModule,
   ],
   providers: [CoursesService, CoursesResolver],
   controllers: [CoursesController],

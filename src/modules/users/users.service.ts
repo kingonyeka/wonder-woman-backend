@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, ILike } from 'typeorm';
 import { User, UserRole } from './entities/user.entity';
 import { UserProfile } from './entities/user-profile.entity';
+import { UserStreak } from './entities/user-streak.entity';
 
 import { UpdateProfileInput } from './dto/user-profile.dto';
 import {
@@ -27,6 +28,8 @@ export class UsersService {
     private userRepo: Repository<User>,
     @InjectRepository(UserProfile)
     private profileRepo: Repository<UserProfile>,
+    @InjectRepository(UserStreak)
+    private streakRepo: Repository<UserStreak>,
     private cloudinaryService: CloudinaryService,
   ) {}
 
@@ -214,5 +217,9 @@ async changePassword(
     await this.userRepo.save(user);
 
     return { success: true, message: 'User has been activated' };
+  }
+
+  async getMyStreak(userId: string): Promise<UserStreak | null> {
+    return this.streakRepo.findOne({ where: { userId } });
   }
 }

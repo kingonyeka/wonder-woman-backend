@@ -24,6 +24,7 @@ import { Course } from '../courses/entities/course.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { User } from '../users/entities/user.entity';
 import { PurchaseReceiptMail } from '../../infrastructure/mail/templates/purchase-receipt.mail';
+import { EnrollmentMail } from '../../infrastructure/mail/templates/enrollment.mail';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 
 const TAX_RATE = 0.08; // 8% estimated tax (Image 6)
@@ -51,6 +52,7 @@ export class OrdersService {
 
     private config: ConfigService,
     private purchaseReceiptMail: PurchaseReceiptMail,
+    private enrollmentMail: EnrollmentMail,
   ) {}
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -324,7 +326,16 @@ export class OrdersService {
     return this.completeOrder(order);
   }
 
-  private async completeOrder(order: Order): Promise<Order> {
+  async completeOrderById(orderId: string): Promise<Order> {
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId },
+      relations: ['user', 'user.profile', 'items', 'items.course', 'items.course.instructor', 'items.course.instructor.profile'],
+    });
+    if (!order) throw new Error(`Order ${orderId} not found`);
+    return this.completeOrder(order);
+  }
+
+  async completeOrder(order: Order): Promise<Order> {
     order.status = OrderStatus.COMPLETED;
     const saved = await this.orderRepo.save(order);
 
@@ -342,6 +353,23 @@ export class OrdersService {
           }),
         );
         await this.courseRepo.increment({ id: item.courseId }, 'enrolledCount', 1);
+
+        // Send enrollment email per course (non-blocking)
+        const instructorName = item.course?.instructor?.profile
+          ? `${item.course.instructor.profile.firstName} ${item.course.instructor.profile.lastName}`.trim()
+          : undefined;
+        this.enrollmentMail
+          .send(
+            order.user.email,
+            order.user.profile?.firstName || 'Student',
+            item.course.title,
+            item.course.slug,
+            item.course.thumbnailUrl,
+            instructorName,
+            item.course.totalLectures,
+            item.course.durationLabel,
+          )
+          .catch(() => null);
       }
     }
 

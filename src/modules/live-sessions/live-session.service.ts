@@ -22,6 +22,7 @@ import {
 
 import { User, UserRole } from '../users/entities/user.entity';
 import { MuxService } from '../../infrastructure/mux/mux.service';
+import { CloudinaryService } from '../../infrastructure/cloudinary/cloudinary.service';
 import { LiveSessionMail } from '../../infrastructure/mail/templates/live-session.mail';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 import { LiveSessionResource, ResourceType } from './entities/live-session-resource.entity';
@@ -40,6 +41,7 @@ export class LiveSessionsService {
     private resourceRepo: Repository<LiveSessionResource>,
 
     private muxService: MuxService,
+    private cloudinaryService: CloudinaryService,
     private liveSessionMail: LiveSessionMail,
   ) {}
 
@@ -423,5 +425,50 @@ export class LiveSessionsService {
 
     await this.resourceRepo.remove(resource);
     return { success: true, message: 'Resource removed' };
+  }
+
+  // ─── Phase 4: Thumbnail Upload ────────────────────────────────────────────────
+
+  async uploadThumbnail(
+    sessionId: string,
+    file: Express.Multer.File,
+    userId: string,
+  ): Promise<LiveSession> {
+    const session = await this.findSessionOrFail(sessionId);
+    this.assertIsHost(session, userId);
+
+    // Delete old thumbnail if exists
+    if (session.thumbnailPublicId) {
+      await this.cloudinaryService.deleteFile(session.thumbnailPublicId, 'image').catch(() => null);
+    }
+
+    const result = await this.cloudinaryService.uploadCourseThumbnail(file);
+    session.thumbnailUrl = result.secure_url;
+    session.thumbnailPublicId = result.public_id;
+    return this.sessionRepo.save(session);
+  }
+
+  // ─── Phase 4: File Resource Upload ───────────────────────────────────────────
+
+  async uploadSessionFile(
+    sessionId: string,
+    file: Express.Multer.File,
+    title: string,
+    userId: string,
+  ): Promise<LiveSessionResource> {
+    const session = await this.findSessionOrFail(sessionId);
+    this.assertIsHost(session, userId);
+
+    const result = await this.cloudinaryService.uploadResource(file);
+
+    const resource = this.resourceRepo.create({
+      title,
+      url: result.secure_url,
+      type: ResourceType.FILE,
+      session,
+      sessionId: session.id,
+    });
+
+    return this.resourceRepo.save(resource);
   }
 }

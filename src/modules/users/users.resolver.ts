@@ -1,14 +1,14 @@
-import { Resolver, Query, Mutation, Args, ObjectType, Field } from '@nestjs/graphql';
+import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { User, UserRole } from './entities/user.entity';
 import { UserProfile } from './entities/user-profile.entity';
+import { UserStreak } from './entities/user-streak.entity';
 import { UpdateProfileInput } from './dto/user-profile.dto';
 import {
   ChangePasswordInput,
   PaginationInput,
   PaginatedUsersResponse,
-  
 } from './dto/user.dto';
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -55,12 +55,12 @@ export class UsersResolver {
     return this.usersService.deleteAccount(currentUser.id);
   }
 
-@Mutation(() => MessageResponse)
-async logoutFromAllDevices(
-  @CurrentUser() currentUser: User,
-): Promise<MessageResponse> {
-  return this.usersService.logoutFromAllDevices(currentUser.id);
-}
+  @Mutation(() => MessageResponse)
+  async logoutFromAllDevices(
+    @CurrentUser() currentUser: User,
+  ): Promise<MessageResponse> {
+    return this.usersService.logoutFromAllDevices(currentUser.id);
+  }
 
   // ─── Admin Only ───────────────────────────────────────────────────────────────
 
@@ -88,5 +88,12 @@ async logoutFromAllDevices(
   @Mutation(() => MessageResponse)
   async activateUser(@Args('userId') userId: string): Promise<MessageResponse> {
     return this.usersService.activateUser(userId);
+  }
+
+  // ─── Streak ───────────────────────────────────────────────────────────────────
+
+  @Query(() => UserStreak, { name: 'myStreak', nullable: true })
+  async getMyStreak(@CurrentUser() user: User): Promise<UserStreak | null> {
+    return this.usersService.getMyStreak(user.id);
   }
 }

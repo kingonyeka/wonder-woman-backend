@@ -2,10 +2,19 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+input AddCommentInput {
+  body: String!
+  postId: String!
+}
+
 input AddSessionLinkInput {
   sessionId: String!
   title: String!
   url: String!
+}
+
+input AddToCartInput {
+  courseId: String!
 }
 
 type AuthResponse {
@@ -13,10 +22,59 @@ type AuthResponse {
   user: User!
 }
 
+type CartItem {
+  addedAt: DateTime!
+  course: Course!
+  id: ID!
+  user: User!
+}
+
+type CartResponse {
+  items: [CartItem!]!
+  summary: CartSummary!
+}
+
+type CartSummary {
+  discount: Float!
+  discountPercentage: Float
+  promoCode: String
+  subtotal: Float!
+  tax: Float!
+  total: Float!
+}
+
 input ChangePasswordInput {
   confirmPassword: String!
   currentPassword: String!
   newPassword: String!
+}
+
+type ChatMessage {
+  body: String!
+  createdAt: DateTime!
+  id: ID!
+  type: ChatMessageType!
+  user: User!
+}
+
+enum ChatMessageType {
+  REACTION
+  SYSTEM
+  TEXT
+}
+
+input CheckoutInput {
+  country: String!
+  firstName: String!
+  lastName: String!
+  paymentMethod: String!
+  promoCode: String
+  zipCode: String!
+}
+
+type CheckoutResult {
+  orderId: String!
+  paypalApprovalUrl: String
 }
 
 type Course {
@@ -59,6 +117,25 @@ type CourseCategory {
   updatedAt: DateTime!
 }
 
+type CourseEnrollment {
+  certificateUrl: String
+  course: Course!
+  enrolledAt: DateTime!
+  id: ID!
+  isPaid: Boolean!
+  user: User!
+}
+
+input CourseFilterInput {
+  categoryId: String
+  isFree: Boolean
+  limit: Int! = 9
+  page: Int! = 1
+  search: String
+  sortBy: String! = "createdAt"
+  sortOrder: String! = "DESC"
+}
+
 type CourseLecture {
   content: String
   createdAt: DateTime!
@@ -72,6 +149,24 @@ type CourseLecture {
   title: String!
   type: LectureType!
   updatedAt: DateTime!
+}
+
+type CourseResource {
+  createdAt: DateTime!
+  fileSize: Int
+  fileType: String
+  id: ID!
+  title: String!
+  url: String!
+}
+
+type CourseReview {
+  comment: String
+  createdAt: DateTime!
+  id: ID!
+  rating: Int!
+  updatedAt: DateTime!
+  user: User!
 }
 
 type CourseSection {
@@ -99,10 +194,67 @@ input CreateAdminInput {
   password: String!
 }
 
+input CreateCourseInput {
+  categoryId: String
+  description: String
+  isLimitedTimeOffer: Boolean! = false
+  originalPrice: Float
+  price: Float! = 0
+  title: String!
+}
+
+input CreateFaqCategoryInput {
+  iconUrl: String
+  name: String!
+  sortOrder: Int
+}
+
+input CreateFaqInput {
+  answer: String!
+  categoryId: String
+  question: String!
+  sortOrder: Int
+}
+
+input CreateLectureInput {
+  content: String
+  durationSeconds: Int! = 0
+  isPreview: Boolean! = false
+  order: Int! = 0
+  sectionId: String!
+  title: String!
+  type: String! = "video"
+}
+
 input CreateLiveSessionInput {
   description: String
   scheduledAt: String!
   title: String!
+}
+
+input CreatePostInput {
+  body: String!
+}
+
+input CreateSectionInput {
+  courseId: String!
+  order: Int! = 0
+  title: String!
+}
+
+type CreatorDashboardStats {
+  totalCourses: Int!
+  totalEarnings: Float!
+  totalLiveSessions: Int!
+  totalStudents: Int!
+}
+
+type CreatorPublicProfile {
+  avgRating: Float!
+  courses: [Course!]!
+  totalCourses: Int!
+  totalStudents: Int!
+  user: User!
 }
 
 """
@@ -110,8 +262,74 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 """
 scalar DateTime
 
+enum DiscountType {
+  FIXED
+  PERCENTAGE
+}
+
+type EarningsChartPoint {
+  amount: Float!
+  date: String!
+}
+
+input EditPostInput {
+  body: String!
+  postId: String!
+}
+
+type Faq {
+  answer: String!
+  category: FaqCategory
+  createdAt: DateTime!
+  id: ID!
+  question: String!
+  sortOrder: Int!
+  updatedAt: DateTime!
+}
+
+type FaqCategory {
+  createdAt: DateTime!
+  faqs: [Faq!]
+  iconUrl: String
+  id: ID!
+  name: String!
+  sortOrder: Int!
+}
+
+type Follow {
+  createdAt: DateTime!
+  follower: User!
+  following: User!
+  id: ID!
+}
+
 input ForgotPasswordInput {
   email: String!
+}
+
+type HelpVideo {
+  category: String
+  createdAt: DateTime!
+  description: String
+  durationSeconds: Int!
+  id: ID!
+  muxPlaybackId: String!
+  playbackUrl: String!
+  sortOrder: Int!
+  thumbnailUrl: String!
+  title: String!
+  updatedAt: DateTime!
+}
+
+"""
+The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf).
+"""
+scalar JSON
+
+type LectureProgress {
+  completedAt: DateTime!
+  id: ID!
+  lectureId: String!
 }
 
 enum LectureType {
@@ -179,16 +397,33 @@ type MessageResponse {
 
 type Mutation {
   activateUser(userId: String!): MessageResponse!
+  addComment(input: AddCommentInput!): PostComment!
   addSessionLink(input: AddSessionLinkInput!): LiveSessionResource!
+  addToCart(input: AddToCartInput!): MessageResponse!
 
   """Login as an admin"""
   adminLogin(input: LoginInput!): AuthResponse!
+  applyPromoCode(code: String!): PromoCodeResponse!
   cancelLiveSession(sessionId: String!): MessageResponse!
   changePassword(input: ChangePasswordInput!): MessageResponse!
+  clearCart: MessageResponse!
+  confirmCreditCardPayment(orderId: String!, paymentReference: String!): Order!
+  confirmPayPalPayment(orderId: String!, paypalOrderId: String!): Order!
 
   """Create an admin account — requires ADMIN_CREATION_SECRET"""
   createAdmin(input: CreateAdminInput!): MessageResponse!
+  createCategory(description: String, name: String!): CourseCategory!
+
+  """Creator: create a new course draft"""
+  createCourse(input: CreateCourseInput!): Course!
+  createFaq(input: CreateFaqInput!): Faq!
+  createFaqCategory(input: CreateFaqCategoryInput!): FaqCategory!
+  createHelpVideo(category: String, description: String, durationSeconds: Int, muxPlaybackId: String!, sortOrder: Int, title: String!): HelpVideo!
+  createLecture(input: CreateLectureInput!): CourseLecture!
   createLiveSession(input: CreateLiveSessionInput!): LiveSession!
+  createPost(input: CreatePostInput!): Post!
+  createPromoCode(code: String!, discountType: String!, discountValue: Float!, expiresAt: DateTime, maxUses: Int): PromoCode!
+  createSection(input: CreateSectionInput!): CourseSection!
 
   """Login as an Creator"""
   creatorLogin(input: LoginInput!): AuthResponse!
@@ -197,30 +432,81 @@ type Mutation {
   creatorRegister(input: RegisterInput!): MessageResponse!
   deactivateUser(userId: String!): MessageResponse!
   deleteAccount: MessageResponse!
+  deleteComment(commentId: String!): MessageResponse!
+  deleteCourse(courseId: String!): MessageResponse!
+  deleteCourseResource(resourceId: String!): MessageResponse!
+  deleteFaq(faqId: String!): MessageResponse!
+  deleteHelpVideo(videoId: String!): MessageResponse!
+  deleteLecture(lectureId: String!): MessageResponse!
+  deletePost(postId: String!): MessageResponse!
+  deleteSection(sectionId: String!): MessageResponse!
+  editPost(input: EditPostInput!): Post!
   endLiveSession(sessionId: String!): LiveSession!
+  enrollFree(courseId: String!): MessageResponse!
+  followCreator(creatorId: String!): MessageResponse!
 
   """Send a password reset email"""
   forgotPassword(input: ForgotPasswordInput!): MessageResponse!
+  getMuxUploadUrl: MuxUploadResponse!
   goLive(sessionId: String!): LiveSession!
+  initiateCheckout(input: CheckoutInput!): CheckoutResult!
+  likePost(postId: String!): MessageResponse!
   logoutFromAllDevices: MessageResponse!
+  markAllNotificationsRead: MessageResponse!
+  markLectureComplete(lectureId: String!): MessageResponse!
+  markNotificationRead(notificationId: String!): MessageResponse!
+
+  """Creator: publish a draft course"""
+  publishCourse(courseId: String!): Course!
   registerForSession(sessionId: String!): MessageResponse!
+  removeFromCart(courseId: String!): MessageResponse!
   removeSessionResource(resourceId: String!): MessageResponse!
+  reorderLectures(orderedIds: [String!]!, sectionId: String!): MessageResponse!
+  reorderSections(courseId: String!, orderedIds: [String!]!): MessageResponse!
+  replyToTicket(input: ReplyToTicketInput!): SupportTicket!
 
   """Resend email verification link"""
   resendVerificationEmail(email: String!): MessageResponse!
 
   """Reset password using token from email"""
   resetPassword(input: ResetPasswordInput!): MessageResponse!
+  setLectureVideo(durationSeconds: Int!, lectureId: String!, muxAssetId: String!, muxPlaybackId: String!): CourseLecture!
+  submitReview(comment: String, courseId: String!, rating: Int!): CourseReview!
+  submitTicket(input: SubmitTicketInput!): SupportTicket!
+  unfollowCreator(creatorId: String!): MessageResponse!
+  unlikePost(postId: String!): MessageResponse!
+
+  """Creator: unpublish a course back to draft"""
+  unpublishCourse(courseId: String!): Course!
   unregisterFromSession(sessionId: String!): MessageResponse!
+
+  """Creator: update course details"""
+  updateCourse(input: UpdateCourseInput!): Course!
   updateLiveSession(input: UpdateLiveSessionInput!): LiveSession!
   updateNotificationSettings(input: UpdateNotificationSettingsInput!): NotificationSettings!
   updateProfile(input: UpdateProfileInput!): UserProfile!
+  updateTicketStatus(status: String!, ticketId: String!): SupportTicket!
 
   """Login as a student"""
   userLogin(input: LoginInput!): AuthResponse!
 
   """Register a new student account"""
   userRegister(input: RegisterInput!): MessageResponse!
+}
+
+type MuxUploadResponse {
+  uploadId: String!
+  uploadUrl: String!
+}
+
+type Notification {
+  body: String!
+  createdAt: DateTime!
+  id: ID!
+  isRead: Boolean!
+  metadata: JSON
+  title: String!
+  type: NotificationType!
 }
 
 type NotificationSettings {
@@ -234,6 +520,35 @@ type NotificationSettings {
   updatedAt: DateTime!
 }
 
+enum NotificationType {
+  CERTIFICATE
+  COMMUNITY_MENTION
+  ENROLLMENT
+  ORDER_COMPLETE
+  SESSION_START
+  SYSTEM
+}
+
+type Order {
+  billingCountry: String
+  billingFirstName: String
+  billingLastName: String
+  billingZipCode: String
+  createdAt: DateTime!
+  discount: Float!
+  id: ID!
+  items: [OrderItem!]!
+  orderNumber: String!
+  paymentMethod: PaymentMethod
+  promoCode: String
+  status: OrderStatus!
+  subtotal: Float!
+  tax: Float!
+  total: Float!
+  updatedAt: DateTime!
+  user: User!
+}
+
 type OrderItem {
   course: Course!
   createdAt: DateTime!
@@ -241,10 +556,67 @@ type OrderItem {
   pricePaid: Float!
 }
 
+enum OrderStatus {
+  COMPLETED
+  FAILED
+  PENDING
+  REFUNDED
+}
+
+type PaginatedChatMessages {
+  messages: [ChatMessage!]!
+  total: Int!
+}
+
+type PaginatedCommentsResponse {
+  comments: [PostComment!]!
+  total: Int!
+}
+
+type PaginatedCoursesResponse {
+  courses: [Course!]!
+  hasNextPage: Boolean!
+  page: Int!
+  total: Int!
+  totalFree: Int!
+  totalPages: Int!
+  totalPaid: Int!
+}
+
 type PaginatedLiveSessionsResponse {
   hasNextPage: Boolean!
   page: Int!
   sessions: [LiveSession!]!
+  total: Int!
+  totalPages: Int!
+}
+
+type PaginatedNotificationsResponse {
+  notifications: [Notification!]!
+  total: Int!
+  unreadCount: Int!
+}
+
+type PaginatedOrdersResponse {
+  hasNextPage: Boolean!
+  orders: [Order!]!
+  page: Int!
+  total: Int!
+  totalPages: Int!
+}
+
+type PaginatedPostsResponse {
+  hasNextPage: Boolean!
+  page: Int!
+  posts: [Post!]!
+  total: Int!
+  totalPages: Int!
+}
+
+type PaginatedTicketsResponse {
+  hasNextPage: Boolean!
+  page: Int!
+  tickets: [SupportTicket!]!
   total: Int!
   totalPages: Int!
 }
@@ -266,19 +638,103 @@ input PaginationInput {
   search: String
 }
 
+enum PaymentMethod {
+  CREDIT_CARD
+  PAYPAL
+}
+
+type Post {
+  author: User!
+  body: String!
+  commentCount: Int!
+  comments: [PostComment!]
+  createdAt: DateTime!
+  id: ID!
+  likeCount: Int!
+  mediaType: String
+  mediaUrl: String
+  updatedAt: DateTime!
+}
+
+type PostComment {
+  author: User!
+  body: String!
+  createdAt: DateTime!
+  id: ID!
+  updatedAt: DateTime!
+}
+
+type PromoCode {
+  code: String!
+  createdAt: DateTime!
+  discountType: DiscountType!
+  discountValue: Float!
+  expiresAt: DateTime
+  id: ID!
+  isActive: Boolean!
+  maxUses: Int
+  usedCount: Int!
+}
+
+type PromoCodeResponse {
+  cartSummary: CartSummary
+  discountType: String
+  discountValue: Float
+  message: String
+  valid: Boolean!
+}
+
 type Query {
+  adminCourses(filter: CourseFilterInput! = {}): PaginatedCoursesResponse!
+  allTickets(limit: Int! = 20, page: Int! = 1, status: String): PaginatedTicketsResponse!
   allUpcomingSessions(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
+  cartCount: Int!
+  categories: [CourseCategory!]!
+  chatHistory(limit: Int! = 50, page: Int! = 1, sessionId: String!): PaginatedChatMessages!
+  comments(limit: Int! = 20, page: Int! = 1, postId: String!): PaginatedCommentsResponse!
+  communityFeed(limit: Int! = 20, page: Int! = 1): PaginatedPostsResponse!
+  course(slug: String!): Course!
+  courseResources(courseId: String!): [CourseResource!]!
+  courseReviews(courseId: String!): [CourseReview!]!
+  courses(filter: CourseFilterInput! = {}): PaginatedCoursesResponse!
+  creatorDashboard: CreatorDashboardStats!
+  creatorProfile(userId: String!): CreatorPublicProfile!
+  earningsChart(period: String! = "month"): [EarningsChartPoint!]!
+  enrolledLecture(lectureId: String!): CourseLecture!
+  faqCategories: [FaqCategory!]!
+  faqs(categoryId: String): [Faq!]!
+  followers(userId: String!): [Follow!]!
+  following(userId: String!): [Follow!]!
   health: String!
+  helpVideos(category: String): [HelpVideo!]!
+  isEnrolled(courseId: String!): Boolean!
+  isFollowing(creatorId: String!): Boolean!
+  isPostLiked(postId: String!): Boolean!
   isRegistered(sessionId: String!): Boolean!
+  lectureProgress(courseId: String!): [LectureProgress!]!
   liveNow: [LiveSession!]!
   liveSession(id: String!): LiveSession!
   liveSessionsPage(recordingsInput: LiveSessionPaginationInput! = {}, upcomingInput: LiveSessionPaginationInput! = {}): LiveSessionsPageResponse!
   me: User!
+  myCart: CartResponse!
   myCreatedSessions(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
+  myEnrollments: [Course!]!
+  myOrders(limit: Int! = 10, page: Int! = 1): PaginatedOrdersResponse!
   myRegistrations: [LiveSession!]!
+  myStreak: UserStreak
+  myTicket(ticketId: String!): SupportTicket!
+  myTickets(limit: Int! = 10, page: Int! = 1): PaginatedTicketsResponse!
   notificationSettings: NotificationSettings!
+  notifications(limit: Int! = 20, page: Int! = 1): PaginatedNotificationsResponse!
+  order(orderId: String!): Order!
   pastRecordings(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
+  post(postId: String!): Post!
+  recentEnrollments(limit: Int! = 10): [CourseEnrollment!]!
+  relatedCourses(courseId: String!, limit: Int! = 3): [Course!]!
+  searchFaqs(query: String!): [Faq!]!
   streamKey(sessionId: String!): StreamKeyResponse!
+  topCourses(limit: Int! = 5): [Course!]!
+  unreadCount: Int!
   upcomingSessions(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
   user(id: String!): User!
   users(input: PaginationInput! = {}): PaginatedUsersResponse!
@@ -289,6 +745,11 @@ input RegisterInput {
   firstName: String!
   lastName: String!
   password: String!
+}
+
+input ReplyToTicketInput {
+  reply: String!
+  ticketId: String!
 }
 
 input ResetPasswordInput {
@@ -304,6 +765,40 @@ enum ResourceType {
 type StreamKeyResponse {
   sessionId: String!
   streamKey: String!
+}
+
+input SubmitTicketInput {
+  body: String!
+  subject: String!
+}
+
+type SupportTicket {
+  adminReply: String
+  body: String!
+  createdAt: DateTime!
+  id: ID!
+  repliedAt: DateTime
+  status: TicketStatus!
+  subject: String!
+  updatedAt: DateTime!
+  user: User!
+}
+
+enum TicketStatus {
+  CLOSED
+  IN_REVIEW
+  OPEN
+  RESOLVED
+}
+
+input UpdateCourseInput {
+  categoryId: String
+  description: String
+  id: String!
+  isLimitedTimeOffer: Boolean = false
+  originalPrice: Float
+  price: Float = 0
+  title: String
 }
 
 input UpdateLiveSessionInput {
@@ -351,5 +846,13 @@ type UserProfile {
   fullName: String!
   id: ID!
   lastName: String!
+  updatedAt: DateTime!
+}
+
+type UserStreak {
+  currentStreak: Int!
+  id: ID!
+  lastLoginDate: DateTime
+  longestStreak: Int!
   updatedAt: DateTime!
 }

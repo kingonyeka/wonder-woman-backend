@@ -13,6 +13,9 @@ import { CourseCategory } from './entities/course-category.entity';
 import { CourseSection } from './entities/course-section.entity';
 import { CourseLecture } from './entities/course-lecture.entity';
 import { CourseEnrollment } from './entities/course-enrollment.entity';
+import { LectureProgress } from './entities/lecture-progress.entity';
+import { CourseResource } from './entities/course-resource.entity';
+import { CourseReview } from './entities/course-review.entity';
 import {
   CreateCourseInput,
   UpdateCourseInput,
@@ -25,6 +28,9 @@ import {
 
 import { User, UserRole } from '../users/entities/user.entity';
 import { MuxService } from '../../infrastructure/mux/mux.service';
+import { CloudinaryService } from '../../infrastructure/cloudinary/cloudinary.service';
+import { EnrollmentMail } from '../../infrastructure/mail/templates/enrollment.mail';
+import { CertificateMail } from '../../infrastructure/mail/templates/certificate.mail';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 
 @Injectable()
@@ -45,7 +51,19 @@ export class CoursesService {
     @InjectRepository(CourseEnrollment)
     private enrollmentRepo: Repository<CourseEnrollment>,
 
+    @InjectRepository(LectureProgress)
+    private progressRepo: Repository<LectureProgress>,
+
+    @InjectRepository(CourseResource)
+    private resourceRepo: Repository<CourseResource>,
+
+    @InjectRepository(CourseReview)
+    private reviewRepo: Repository<CourseReview>,
+
     private muxService: MuxService,
+    private cloudinaryService: CloudinaryService,
+    private enrollmentMail: EnrollmentMail,
+    private certificateMail: CertificateMail,
   ) {}
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -413,6 +431,24 @@ export class CoursesService {
 
     await this.courseRepo.increment({ id: courseId }, 'enrolledCount', 1);
 
+    // Send enrollment confirmation email (non-blocking)
+    const instructorName = course.instructor?.profile
+      ? `${course.instructor.profile.firstName} ${course.instructor.profile.lastName}`.trim()
+      : undefined;
+
+    this.enrollmentMail
+      .send(
+        user.email,
+        user.profile?.firstName || 'Student',
+        course.title,
+        course.slug,
+        course.thumbnailUrl,
+        instructorName,
+        course.totalLectures,
+        course.durationLabel,
+      )
+      .catch(() => null);
+
     return { success: true, message: 'You are now enrolled in this course' };
   }
 
@@ -457,4 +493,360 @@ export class CoursesService {
       totalPaid: 0,
     };
   }
+
+  // ─── Phase 2: Lecture playback (access-controlled) ───────────────────────────
+
+  /**
+   * getEnrolledLecture — returns playbackUrl ONLY for enrolled users.
+   * Throws ForbiddenException if user is not enrolled (or lecture has no video).
+   */
+  async getEnrolledLecture(lectureId: string, userId: string): Promise<CourseLecture> {
+    const lecture = await this.lectureRepo.findOne({
+      where: { id: lectureId },
+      relations: ['section', 'section.course'],
+    });
+    if (!lecture) throw new NotFoundException('Lecture not found');
+
+    // Allow preview lectures without enrollment check
+    if (!lecture.isPreview) {
+      const enrolled = await this.enrollmentRepo.findOne({
+        where: { courseId: lecture.section.courseId, userId },
+      });
+      if (!enrolled) {
+        throw new ForbiddenException('You must be enrolled to watch this lecture');
+      }
+    }
+
+    return lecture;
+  }
+
+  // ─── Phase 2: Lecture Progress ───────────────────────────────────────────────
+
+  async markLectureComplete(lectureId: string, userId: string): Promise<MessageResponse> {
+    const lecture = await this.lectureRepo.findOne({
+      where: { id: lectureId },
+      relations: ['section'],
+    });
+    if (!lecture) throw new NotFoundException('Lecture not found');
+
+    const enrolled = await this.enrollmentRepo.findOne({
+      where: { courseId: lecture.section.courseId, userId },
+    });
+    if (!enrolled) throw new ForbiddenException('You must be enrolled in this course');
+
+    const existing = await this.progressRepo.findOne({ where: { lectureId, userId } });
+    if (!existing) {
+      await this.progressRepo.save(
+        this.progressRepo.create({ lectureId, userId, courseId: lecture.section.courseId }),
+      );
+    }
+
+    // Check if all lectures in the course are now complete
+    await this.checkCourseCompletion(lecture.section.courseId, userId, enrolled);
+
+    return { success: true, message: 'Lecture marked as complete' };
+  }
+
+  async getLectureProgress(courseId: string, userId: string): Promise<LectureProgress[]> {
+    return this.progressRepo.find({ where: { courseId, userId } });
+  }
+
+  private async checkCourseCompletion(
+    courseId: string,
+    userId: string,
+    enrollment: CourseEnrollment,
+  ): Promise<void> {
+    const course = await this.courseRepo.findOne({ where: { id: courseId } });
+    if (!course) return;
+
+    const totalLectures = course.totalLectures;
+    if (totalLectures === 0) return;
+
+    const completedCount = await this.progressRepo.count({ where: { courseId, userId } });
+
+    if (completedCount >= totalLectures && !enrollment.certificateUrl) {
+      // Mark as completed with a certificate placeholder URL
+      const certificateUrl = `https://wonderwomanschool.com/certificates/${userId}-${courseId}`;
+      enrollment.certificateUrl = certificateUrl;
+      await this.enrollmentRepo.save(enrollment);
+
+      // Send certificate email
+      const user = enrollment.user;
+      if (user?.email) {
+        await this.certificateMail.send(
+          user.email,
+          user.profile?.firstName || 'Student',
+          course.title,
+          certificateUrl,
+        );
+      }
+    }
+  }
+
+  // ─── Phase 2: Course Resources ───────────────────────────────────────────────
+
+  async uploadCourseResource(
+    courseId: string,
+    file: Express.Multer.File,
+    title: string,
+    userId: string,
+  ): Promise<CourseResource> {
+    const course = await this.findCourseOrFail(courseId);
+    this.assertIsInstructor(course, userId);
+
+    const result = await this.cloudinaryService.uploadResource(file);
+
+    const resource = this.resourceRepo.create({
+      courseId,
+      title,
+      url: result.secure_url,
+      publicId: result.public_id,
+      fileSize: result.bytes,
+      fileType: result.format,
+    });
+
+    const saved = await this.resourceRepo.save(resource);
+
+    // Increment downloadable resources count
+    await this.courseRepo.increment({ id: courseId }, 'downloadableResources', 1);
+
+    return saved;
+  }
+
+  async getCourseResources(courseId: string): Promise<CourseResource[]> {
+    return this.resourceRepo.find({ where: { courseId }, order: { createdAt: 'ASC' } });
+  }
+
+  async deleteCourseResource(resourceId: string, userId: string): Promise<MessageResponse> {
+    const resource = await this.resourceRepo.findOne({
+      where: { id: resourceId },
+      relations: ['course'],
+    });
+    if (!resource) throw new NotFoundException('Resource not found');
+    this.assertIsInstructor(resource.course, userId);
+
+    if (resource.publicId) {
+      await this.cloudinaryService.deleteFile(resource.publicId, 'raw');
+    }
+
+    await this.resourceRepo.remove(resource);
+    await this.courseRepo.decrement({ id: resource.courseId }, 'downloadableResources', 1);
+
+    return { success: true, message: 'Resource deleted' };
+  }
+
+  // ─── Phase 2: Course Reviews ─────────────────────────────────────────────────
+
+  async submitReview(
+    courseId: string,
+    rating: number,
+    comment: string | undefined,
+    user: User,
+  ): Promise<CourseReview> {
+    if (rating < 1 || rating > 5) throw new BadRequestException('Rating must be between 1 and 5');
+
+    const enrolled = await this.enrollmentRepo.findOne({ where: { courseId, userId: user.id } });
+    if (!enrolled) throw new ForbiddenException('You must be enrolled to review this course');
+
+    const existing = await this.reviewRepo.findOne({
+      where: { courseId, userId: user.id },
+    });
+
+    let review: CourseReview;
+    if (existing) {
+      existing.rating = rating;
+      existing.comment = comment;
+      review = await this.reviewRepo.save(existing);
+    } else {
+      review = await this.reviewRepo.save(
+        this.reviewRepo.create({ courseId, userId: user.id, rating, comment }),
+      );
+    }
+
+    await this.recalculateCourseRating(courseId);
+    return review;
+  }
+
+  async getCourseReviews(courseId: string): Promise<CourseReview[]> {
+    return this.reviewRepo.find({
+      where: { courseId },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  private async recalculateCourseRating(courseId: string): Promise<void> {
+    const result = await this.reviewRepo
+      .createQueryBuilder('review')
+      .select('AVG(review.rating)', 'avg')
+      .addSelect('COUNT(review.id)', 'count')
+      .where('review.courseId = :courseId', { courseId })
+      .getRawOne();
+
+    await this.courseRepo.update(courseId, {
+      rating: parseFloat(parseFloat(result.avg).toFixed(2)),
+      ratingCount: parseInt(result.count),
+    });
+  }
+
+  // ─── Phase 2: Section/Lecture reordering ─────────────────────────────────────
+
+  async reorderSections(courseId: string, orderedIds: string[], userId: string): Promise<MessageResponse> {
+    const course = await this.findCourseOrFail(courseId);
+    this.assertIsInstructor(course, userId);
+
+    await Promise.all(
+      orderedIds.map((id, index) => this.sectionRepo.update(id, { order: index + 1 })),
+    );
+    return { success: true, message: 'Sections reordered' };
+  }
+
+  async reorderLectures(sectionId: string, orderedIds: string[], userId: string): Promise<MessageResponse> {
+    const section = await this.sectionRepo.findOne({
+      where: { id: sectionId },
+      relations: ['course'],
+    });
+    if (!section) throw new NotFoundException('Section not found');
+    this.assertIsInstructor(section.course, userId);
+
+    await Promise.all(
+      orderedIds.map((id, index) => this.lectureRepo.update(id, { order: index + 1 })),
+    );
+    return { success: true, message: 'Lectures reordered' };
+  }
+
+  // ─── Phase 6: Creator Dashboard Analytics ────────────────────────────────────
+
+  async getCreatorDashboard(creatorId: string): Promise<{
+    totalStudents: number;
+    totalEarnings: number;
+    totalCourses: number;
+    totalLiveSessions: number;
+  }> {
+    const courses = await this.courseRepo.find({ where: { instructorId: creatorId } });
+    const courseIds = courses.map((c) => c.id);
+
+    const totalStudents = courses.reduce((acc, c) => acc + c.enrolledCount, 0);
+    const totalCourses = courses.length;
+
+    // Total earnings from order items
+    let totalEarnings = 0;
+    if (courseIds.length > 0) {
+      const result = await this.courseRepo.manager
+        .createQueryBuilder()
+        .select('SUM(oi.price_paid)', 'total')
+        .from('order_items', 'oi')
+        .innerJoin('orders', 'o', 'o.id = oi.order_id')
+        .where('oi.course_id IN (:...courseIds)', { courseIds })
+        .andWhere("o.status = 'completed'")
+        .getRawOne();
+      totalEarnings = parseFloat(result?.total ?? '0');
+    }
+
+    // Live sessions count
+    const totalLiveSessions = await this.courseRepo.manager
+      .createQueryBuilder()
+      .select('COUNT(*)', 'count')
+      .from('live_sessions', 'ls')
+      .where('ls.host_id = :creatorId', { creatorId })
+      .getRawOne()
+      .then((r) => parseInt(r?.count ?? '0'));
+
+    return { totalStudents, totalEarnings, totalCourses, totalLiveSessions };
+  }
+
+  async getCreatorEarningsChart(
+    creatorId: string,
+    period: 'week' | 'month' | 'year',
+  ): Promise<{ date: string; amount: number }[]> {
+    const courses = await this.courseRepo.find({ where: { instructorId: creatorId } });
+    const courseIds = courses.map((c) => c.id);
+    if (!courseIds.length) return [];
+
+    const now = new Date();
+    let startDate: Date;
+    let groupFormat: string;
+
+    if (period === 'week') {
+      startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      groupFormat = 'YYYY-MM-DD';
+    } else if (period === 'month') {
+      startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      groupFormat = 'YYYY-MM-DD';
+    } else {
+      startDate = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+      groupFormat = 'YYYY-MM';
+    }
+
+    const rows = await this.courseRepo.manager
+      .createQueryBuilder()
+      .select(`TO_CHAR(o.created_at, '${groupFormat}')`, 'date')
+      .addSelect('SUM(oi.price_paid)', 'amount')
+      .from('order_items', 'oi')
+      .innerJoin('orders', 'o', 'o.id = oi.order_id')
+      .where('oi.course_id IN (:...courseIds)', { courseIds })
+      .andWhere("o.status = 'completed'")
+      .andWhere('o.created_at >= :startDate', { startDate })
+      .groupBy(`TO_CHAR(o.created_at, '${groupFormat}')`)
+      .orderBy('date', 'ASC')
+      .getRawMany();
+
+    return rows.map((r) => ({ date: r.date, amount: parseFloat(r.amount ?? '0') }));
+  }
+
+  async getRecentEnrollments(creatorId: string, limit = 10): Promise<CourseEnrollment[]> {
+    const courses = await this.courseRepo.find({ where: { instructorId: creatorId } });
+    const courseIds = courses.map((c) => c.id);
+    if (!courseIds.length) return [];
+
+    return this.enrollmentRepo
+      .createQueryBuilder('enrollment')
+      .leftJoinAndSelect('enrollment.user', 'user')
+      .leftJoinAndSelect('user.profile', 'profile')
+      .leftJoinAndSelect('enrollment.course', 'course')
+      .where('enrollment.courseId IN (:...courseIds)', { courseIds })
+      .orderBy('enrollment.enrolledAt', 'DESC')
+      .take(limit)
+      .getMany();
+  }
+
+  async getTopCourses(creatorId: string, limit = 5): Promise<Course[]> {
+    return this.courseRepo.find({
+      where: { instructorId: creatorId },
+      order: { enrolledCount: 'DESC' },
+      take: limit,
+    });
+  }
+
+  async getCreatorPublicProfile(userId: string): Promise<{
+    user: User;
+    totalStudents: number;
+    totalCourses: number;
+    avgRating: number;
+    courses: Course[];
+  }> {
+    const user = await this.courseRepo.manager
+      .getRepository(User)
+      .findOne({ where: { id: userId } });
+    if (!user) throw new NotFoundException('Creator not found');
+
+    const courses = await this.courseRepo.find({
+      where: { instructorId: userId, status: CourseStatus.PUBLISHED },
+      order: { enrolledCount: 'DESC' },
+    });
+
+    const totalStudents = courses.reduce((acc, c) => acc + c.enrolledCount, 0);
+    const avgRating =
+      courses.length > 0
+        ? courses.reduce((acc, c) => acc + Number(c.rating), 0) / courses.length
+        : 0;
+
+    return {
+      user,
+      totalStudents,
+      totalCourses: courses.length,
+      avgRating: parseFloat(avgRating.toFixed(2)),
+      courses,
+    };
+  }
 }
+

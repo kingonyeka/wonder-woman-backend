@@ -6,6 +6,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 
 import { User } from '../users/entities/user.entity';
 import { UserProfile } from '../users/entities/user-profile.entity';
+import { UserStreak } from '../users/entities/user-streak.entity';
 import { NotificationSettings } from '../notifications/entities/notification.settings.entity';
 import { AuthService } from './auth.service';
 import { AuthResolver } from './auth.resolver';
@@ -20,7 +21,7 @@ import { NotificationSettingsModule } from '../notifications/notification.settin
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, UserProfile, NotificationSettings]),
+    TypeOrmModule.forFeature([User, UserProfile, UserStreak, NotificationSettings]),
 
     PassportModule.register({ defaultStrategy: 'jwt' }),
 

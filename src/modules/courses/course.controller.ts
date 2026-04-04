@@ -1,6 +1,7 @@
 import {
   Controller,
   Post,
+  Delete,
   Param,
   UseGuards,
   UseInterceptors,
@@ -9,6 +10,7 @@ import {
   Req,
   HttpCode,
   HttpStatus,
+  Body,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Request } from 'express';
@@ -16,6 +18,7 @@ import { CoursesService } from './courses.service';
 import { CloudinaryService } from '../../infrastructure/cloudinary/cloudinary.service';
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
 import { Course } from './entities/course.entity';
+import { CourseResource } from './entities/course-resource.entity';
 
 /**
  * REST controller for file uploads that can't go through GraphQL.
@@ -152,5 +155,43 @@ export class CoursesController {
       },
       req.user.id,
     );
+  }
+
+  /**
+   * POST /courses/:id/resource
+   * Content-Type: multipart/form-data
+   * Fields: "resource" (file), "title" (string)
+   *
+   * Uploads a downloadable resource (PDF, doc, etc.) to Cloudinary.
+   */
+  @Post(':id/resource')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('resource', {
+      limits: { fileSize: 50 * 1024 * 1024 }, // 50MB
+    }),
+  )
+  async uploadResource(
+    @Param('id') courseId: string,
+    @Req() req: Request & { user: any },
+    @UploadedFile() file: Express.Multer.File,
+    @Body('title') title: string,
+  ): Promise<CourseResource> {
+    if (!file) throw new BadRequestException('No file uploaded. Use field name "resource"');
+    if (!title) throw new BadRequestException('Resource title is required');
+
+    return this.coursesService.uploadCourseResource(courseId, file, title, req.user.id);
+  }
+
+  /**
+   * DELETE /courses/resource/:resourceId
+   */
+  @Delete('resource/:resourceId')
+  @HttpCode(HttpStatus.OK)
+  async deleteResource(
+    @Param('resourceId') resourceId: string,
+    @Req() req: Request & { user: any },
+  ) {
+    return this.coursesService.deleteCourseResource(resourceId, req.user.id);
   }
 }

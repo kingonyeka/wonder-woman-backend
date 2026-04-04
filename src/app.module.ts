@@ -17,6 +17,12 @@ import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { NotificationSettingsModule } from "./modules/notifications/notification.settings.module"
 import { LiveSessionsModule } from './modules/live-sessions/live-session.module';
+import { CoursesModule } from './modules/courses/courses.module';
+import { OrdersModule } from './modules/orders/order.module';
+import { CommunityModule } from './modules/community/community.module';
+import { HelpCenterModule } from './modules/help-center/help-center.module';
+import { WebhooksModule } from './modules/webhooks/webhooks.module';
+import { ChatModule } from './modules/chat/chat.module';
 
 @Module({
   imports: [
@@ -48,6 +54,12 @@ import { LiveSessionsModule } from './modules/live-sessions/live-session.module'
     UsersModule,
     NotificationSettingsModule,
     LiveSessionsModule,
+    CoursesModule,
+    OrdersModule,
+    CommunityModule,
+    HelpCenterModule,
+    WebhooksModule,
+    ChatModule,
   ],
   providers: [AppResolver],
 })

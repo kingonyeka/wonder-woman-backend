@@ -22,10 +22,12 @@ import {
 
 import { AuthProvider, User, UserRole } from '../users/entities/user.entity';
 import { UserProfile } from '../users/entities/user-profile.entity';
+import { UserStreak } from '../users/entities/user-streak.entity';
 import { NotificationSettings } from '../notifications/entities/notification.settings.entity';
 import { GoogleProfile } from './strategies/google.strategy';
 import { VerificationMail } from '../../infrastructure/mail/templates/verification.mail';
 import { PasswordResetMail } from '../../infrastructure/mail/templates/password-reset.mail';
+import { WelcomeMail } from '../../infrastructure/mail/templates/welcome.mail';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 
 @Injectable()
@@ -35,11 +37,14 @@ export class AuthService {
     private userRepo: Repository<User>,
     @InjectRepository(UserProfile)
     private profileRepo: Repository<UserProfile>,
+    @InjectRepository(UserStreak)
+    private streakRepo: Repository<UserStreak>,
     private dataSource: DataSource,
     private jwtService: JwtService,
     private config: ConfigService,
     private verificationMail: VerificationMail,
     private passwordResetMail: PasswordResetMail,
+    private welcomeMail: WelcomeMail,
   ) {}
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -98,9 +103,12 @@ export class AuthService {
       });
 
       await manager.save(NotificationSettings, notificationSettings);
+
+      await manager.save(UserStreak, manager.create(UserStreak, { user: savedUser }));
     });
 
     await this.verificationMail.send(email, input.firstName, verificationToken);
+    this.welcomeMail.send(email, input.firstName).catch(() => null);
 
     return {
       success: true,
@@ -161,10 +169,9 @@ export class AuthService {
       );
     }
 
-    return {
-      accessToken: this.signAccessToken(user),
-      user,
-    };
+    const token = this.signAccessToken(user);
+    this.updateLoginStreak(user.id).catch(() => null);
+    return { accessToken: token, user };
   }
 
   // ─── Google SSO ───────────────────────────────────────────────────────────────
@@ -232,6 +239,40 @@ export class AuthService {
       accessToken: this.signAccessToken(user),
       user,
     };
+  }
+
+  // ─── Login Streak Tracking ────────────────────────────────────────────────────
+
+  private async updateLoginStreak(userId: string): Promise<void> {
+    try {
+      let streak = await this.streakRepo.findOne({ where: { userId } });
+      if (!streak) {
+        streak = this.streakRepo.create({ userId });
+      }
+
+      const today = new Date().toISOString().split('T')[0];
+      const lastDate = streak.lastLoginDate
+        ? new Date(streak.lastLoginDate).toISOString().split('T')[0]
+        : null;
+
+      if (lastDate === today) return;
+
+      const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      if (lastDate === yesterday) {
+        streak.currentStreak += 1;
+      } else {
+        streak.currentStreak = 1;
+      }
+
+      if (streak.currentStreak > streak.longestStreak) {
+        streak.longestStreak = streak.currentStreak;
+      }
+
+      streak.lastLoginDate = new Date(today);
+      await this.streakRepo.save(streak);
+    } catch {
+      // Non-critical — don't fail login on streak errors
+    }
   }
 
   // ─── Forgot Password ──────────────────────────────────────────────────────────

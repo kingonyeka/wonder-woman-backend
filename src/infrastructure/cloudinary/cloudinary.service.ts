@@ -39,13 +39,7 @@ export class CloudinaryService {
     });
   }
 
-  // ─── avatars ──────────────────────────────────────────────────────
-
-  /**
-   * Returns the full UploadApiResponse so callers can store
-   * both secure_url AND public_id — public_id is needed later
-   * to delete or replace the avatar without orphaning old files.
-   */
+ 
   async uploadAvatar(file: Express.Multer.File): Promise<UploadApiResponse> {
     return this.upload(file, 'avatars', 'image', {
       transformation: [
@@ -54,18 +48,11 @@ export class CloudinaryService {
     });
   }
 
-  // ─── course thumbnails ────────────────────────────────────────────
-
-  /**
-   * Returns full result so callers can store public_id for future deletion.
-   */
   async uploadCourseThumbnail(file: Express.Multer.File): Promise<UploadApiResponse> {
     return this.upload(file, 'courses/thumbnails', 'image', {
       transformation: [{ width: 1280, height: 720, crop: 'fill' }],
     });
   }
-
-  // ─── icons (categories, badges, etc) ─────────────────────────────
 
   async uploadIcon(file: Express.Multer.File): Promise<string> {
     const result = await this.upload(file, 'icons', 'image', {
@@ -74,17 +61,12 @@ export class CloudinaryService {
     return result.secure_url;
   }
 
-  // ─── course resources (PDFs, docs, slides) ───────────────────────
 
-  /**
-   * Returns full result so callers can store public_id for future deletion.
-   */
   async uploadResource(file: Express.Multer.File): Promise<UploadApiResponse> {
     return this.upload(file, 'courses/resources', 'raw');
   }
 
-  // ─── certificates ─────────────────────────────────────────────────
-
+  
   async uploadCertificate(
     file: Express.Multer.File,
     userId: string,
@@ -97,18 +79,12 @@ export class CloudinaryService {
     return result.secure_url;
   }
 
-  // ─── short promo videos ───────────────────────────────────────────
 
-  /**
-   * Returns full result so callers can store public_id for future deletion.
-   */
   async uploadPromoVideo(file: Express.Multer.File): Promise<UploadApiResponse> {
     return this.upload(file, 'courses/promos', 'video', {
       transformation: [{ quality: 'auto' }],
     });
   }
-
-  // ─── delete any file by its public_id ────────────────────────────
 
   async deleteFile(
     publicId: string,
@@ -119,7 +95,6 @@ export class CloudinaryService {
     });
   }
 
-  // ─── extract public_id from a cloudinary URL ─────────────────────
 
   extractPublicId(url: string): string {
     const parts = url.split('/');

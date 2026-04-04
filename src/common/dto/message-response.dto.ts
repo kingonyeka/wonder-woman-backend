@@ -2,9 +2,9 @@ import { Field, ObjectType } from '@nestjs/graphql';
 
 @ObjectType()
 export class MessageResponse {
-  @Field()
-  message: string;
+  @Field(() => String)
+  message!: string;
 
-  @Field()
-  success: boolean;
+  @Field(() => Boolean)
+  success!: boolean;
 }

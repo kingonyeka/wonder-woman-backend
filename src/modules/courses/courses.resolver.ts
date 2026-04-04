@@ -1,4 +1,4 @@
-import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
+import { Resolver, Query, Mutation, Args, Int, Float, ObjectType, Field } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 
 import { CoursesService } from './courses.service';
@@ -6,6 +6,10 @@ import { Course } from './entities/course.entity';
 import { CourseCategory } from './entities/course-category.entity';
 import { CourseSection } from './entities/course-section.entity';
 import { CourseLecture } from './entities/course-lecture.entity';
+import { LectureProgress } from './entities/lecture-progress.entity';
+import { CourseResource } from './entities/course-resource.entity';
+import { CourseReview } from './entities/course-review.entity';
+import { CourseEnrollment } from './entities/course-enrollment.entity';
 import {
   CreateCourseInput,
   UpdateCourseInput,
@@ -29,19 +33,6 @@ export class CoursesResolver {
 
   // ─── Public Queries ───────────────────────────────────────────────────────────
 
-  /**
-   * courses — main courses listing page (Image 1).
-   * Search, filter by free/paid, category, sort, pagination.
-   *
-   * query {
-   *   courses(filter: { page: 1, limit: 9, search: "lighting", isFree: false }) {
-   *     courses { id title slug price isFree thumbnailUrl rating enrolledCount
-   *               durationLabel totalLectures instructor { profile { firstName avatar } }
-   *               category { name } }
-   *     total totalPages hasNextPage totalFree totalPaid
-   *   }
-   * }
-   */
   @Query(() => PaginatedCoursesResponse, { name: 'courses' })
   getCourses(
     @Args('filter', { defaultValue: {} }) filter: CourseFilterInput,
@@ -49,30 +40,11 @@ export class CoursesResolver {
     return this.coursesService.getCourses(filter);
   }
 
-  /**
-   * course — course detail page by slug (Image 7).
-   *
-   * query {
-   *   course(slug: "lighting-101-for-creators-part-one") {
-   *     id title description price originalPrice isLimitedTimeOffer
-   *     thumbnailUrl totalDurationSeconds durationLabel totalLectures
-   *     downloadableResources hasCertificate hasLifetimeAccess hasMobileAccess
-   *     enrolledCount rating ratingCount
-   *     instructor { profile { firstName lastName avatar } }
-   *     category { name }
-   *     sections { id title order lectureCount
-   *                lectures { id title type durationLabel isPreview order } }
-   *   }
-   * }
-   */
   @Query(() => Course, { name: 'course' })
   getCourse(@Args('slug') slug: string): Promise<Course> {
     return this.coursesService.getCourseBySlug(slug);
   }
 
-  /**
-   * relatedCourses — "More in Design category" (Image 7 bottom).
-   */
   @Query(() => [Course], { name: 'relatedCourses' })
   getRelatedCourses(
     @Args('courseId') courseId: string,
@@ -81,9 +53,6 @@ export class CoursesResolver {
     return this.coursesService.getRelatedCourses(courseId, limit);
   }
 
-  /**
-   * isEnrolled — check access before showing locked lectures (Image 7 🔒).
-   */
   @Query(() => Boolean, { name: 'isEnrolled' })
   isEnrolled(
     @Args('courseId') courseId: string,
@@ -92,17 +61,11 @@ export class CoursesResolver {
     return this.coursesService.isEnrolled(courseId, user.id);
   }
 
-  /**
-   * myEnrollments — courses the user has access to (dashboard).
-   */
   @Query(() => [Course], { name: 'myEnrollments' })
   getMyEnrollments(@CurrentUser() user: User): Promise<Course[]> {
     return this.coursesService.getMyEnrollments(user.id);
   }
 
-  /**
-   * categories — "All categories" dropdown (Image 1).
-   */
   @Query(() => [CourseCategory], { name: 'categories' })
   getCategories(): Promise<CourseCategory[]> {
     return this.coursesService.getCategories();
@@ -155,7 +118,7 @@ export class CoursesResolver {
     return this.coursesService.deleteCourse(courseId, user.id);
   }
 
-  // ─── Section mutations ────────────────────────────────────────────────────────
+  // ─── Section Mutations ────────────────────────────────────────────────────────
 
   @Roles(UserRole.CREATOR, UserRole.ADMIN)
   @Mutation(() => CourseSection)
@@ -175,7 +138,7 @@ export class CoursesResolver {
     return this.coursesService.deleteSection(sectionId, user.id);
   }
 
-  // ─── Lecture mutations ────────────────────────────────────────────────────────
+  // ─── Lecture Mutations ────────────────────────────────────────────────────────
 
   @Roles(UserRole.CREATOR, UserRole.ADMIN)
   @Mutation(() => CourseLecture)
@@ -186,10 +149,6 @@ export class CoursesResolver {
     return this.coursesService.createLecture(input, user.id);
   }
 
-  /**
-   * getMuxUploadUrl — creator gets a direct upload URL for a lecture video.
-   * Frontend uploads directly to Mux, then calls setLectureVideo with the assetId.
-   */
   @Roles(UserRole.CREATOR, UserRole.ADMIN)
   @Mutation(() => MuxUploadResponse)
   getMuxUploadUrl(): Promise<MuxUploadResponse> {
@@ -225,9 +184,6 @@ export class CoursesResolver {
 
   // ─── User Mutations ───────────────────────────────────────────────────────────
 
-  /**
-   * enrollFree — "Enroll now" on free courses (Image 1 "Free" badge, Image 7).
-   */
   @Mutation(() => MessageResponse)
   enrollFree(
     @Args('courseId') courseId: string,
@@ -242,7 +198,7 @@ export class CoursesResolver {
   @Mutation(() => CourseCategory)
   createCategory(
     @Args('name') name: string,
-    @Args('description', { nullable: true }) description?: string,
+    @Args('description', { type: () => String, nullable: true }) description?: string,
   ): Promise<CourseCategory> {
     return this.coursesService.createCategory(name, description);
   }
@@ -254,4 +210,152 @@ export class CoursesResolver {
   ): Promise<PaginatedCoursesResponse> {
     return this.coursesService.adminGetAllCourses(filter);
   }
+
+  // ─── Lecture Playback ─────────────────────────────────────────────────────────
+
+  @Query(() => CourseLecture, { name: 'enrolledLecture' })
+  getEnrolledLecture(
+    @Args('lectureId') lectureId: string,
+    @CurrentUser() user: User,
+  ): Promise<CourseLecture> {
+    return this.coursesService.getEnrolledLecture(lectureId, user.id);
+  }
+
+  // ─── Lecture Progress ─────────────────────────────────────────────────────────
+
+  @Mutation(() => MessageResponse)
+  markLectureComplete(
+    @Args('lectureId') lectureId: string,
+    @CurrentUser() user: User,
+  ): Promise<MessageResponse> {
+    return this.coursesService.markLectureComplete(lectureId, user.id);
+  }
+
+  @Query(() => [LectureProgress], { name: 'lectureProgress' })
+  getLectureProgress(
+    @Args('courseId') courseId: string,
+    @CurrentUser() user: User,
+  ): Promise<LectureProgress[]> {
+    return this.coursesService.getLectureProgress(courseId, user.id);
+  }
+
+  // ─── Course Resources ─────────────────────────────────────────────────────────
+
+  @Query(() => [CourseResource], { name: 'courseResources' })
+  getCourseResources(@Args('courseId') courseId: string): Promise<CourseResource[]> {
+    return this.coursesService.getCourseResources(courseId);
+  }
+
+  @Roles(UserRole.CREATOR, UserRole.ADMIN)
+  @Mutation(() => MessageResponse)
+  deleteCourseResource(
+    @Args('resourceId') resourceId: string,
+    @CurrentUser() user: User,
+  ): Promise<MessageResponse> {
+    return this.coursesService.deleteCourseResource(resourceId, user.id);
+  }
+
+  // ─── Reviews ─────────────────────────────────────────────────────────────────
+
+@Mutation(() => CourseReview)
+submitReview(
+  @Args('courseId') courseId: string,
+  @Args('rating', { type: () => Int }) rating: number,
+  @Args('comment', { type: () => String, nullable: true }) comment: string | undefined,
+  @CurrentUser() user: User,
+): Promise<CourseReview> {
+  return this.coursesService.submitReview(courseId, rating, comment, user);
+}
+
+  @Query(() => [CourseReview], { name: 'courseReviews' })
+  getCourseReviews(@Args('courseId') courseId: string): Promise<CourseReview[]> {
+    return this.coursesService.getCourseReviews(courseId);
+  }
+
+  // ─── Reordering ───────────────────────────────────────────────────────────────
+
+  @Roles(UserRole.CREATOR, UserRole.ADMIN)
+  @Mutation(() => MessageResponse)
+  reorderSections(
+    @Args('courseId') courseId: string,
+    @Args('orderedIds', { type: () => [String] }) orderedIds: string[],
+    @CurrentUser() user: User,
+  ): Promise<MessageResponse> {
+    return this.coursesService.reorderSections(courseId, orderedIds, user.id);
+  }
+
+  @Roles(UserRole.CREATOR, UserRole.ADMIN)
+  @Mutation(() => MessageResponse)
+  reorderLectures(
+    @Args('sectionId') sectionId: string,
+    @Args('orderedIds', { type: () => [String] }) orderedIds: string[],
+    @CurrentUser() user: User,
+  ): Promise<MessageResponse> {
+    return this.coursesService.reorderLectures(sectionId, orderedIds, user.id);
+  }
+
+  // ─── Creator Dashboard ────────────────────────────────────────────────────────
+
+  @Roles(UserRole.CREATOR, UserRole.ADMIN)
+  @Query(() => CreatorDashboardStats, { name: 'creatorDashboard' })
+  getCreatorDashboard(@CurrentUser() user: User): Promise<CreatorDashboardStats> {
+    return this.coursesService.getCreatorDashboard(user.id);
+  }
+
+  @Roles(UserRole.CREATOR, UserRole.ADMIN)
+  @Query(() => [EarningsChartPoint], { name: 'earningsChart' })
+  getEarningsChart(
+    @CurrentUser() user: User,
+    @Args('period', { type: () => String, defaultValue: 'month' }) period: 'week' | 'month' | 'year',
+  ): Promise<EarningsChartPoint[]> {
+    return this.coursesService.getCreatorEarningsChart(user.id, period);
+  }
+
+  @Roles(UserRole.CREATOR, UserRole.ADMIN)
+  @Query(() => [CourseEnrollment], { name: 'recentEnrollments' })
+  getRecentEnrollments(
+    @CurrentUser() user: User,
+    @Args('limit', { type: () => Int, defaultValue: 10 }) limit: number,
+  ): Promise<CourseEnrollment[]> {
+    return this.coursesService.getRecentEnrollments(user.id, limit);
+  }
+
+  @Roles(UserRole.CREATOR, UserRole.ADMIN)
+  @Query(() => [Course], { name: 'topCourses' })
+  getTopCourses(
+    @CurrentUser() user: User,
+    @Args('limit', { type: () => Int, defaultValue: 5 }) limit: number,
+  ): Promise<Course[]> {
+    return this.coursesService.getTopCourses(user.id, limit);
+  }
+
+  @Query(() => CreatorPublicProfile, { name: 'creatorProfile' })
+  getCreatorProfile(@Args('userId') userId: string): Promise<CreatorPublicProfile> {
+    return this.coursesService.getCreatorPublicProfile(userId);
+  }
+}
+
+// ─── Response Types ───────────────────────────────────────────────────────────
+
+@ObjectType()
+class CreatorDashboardStats {
+  @Field(() => Int) totalStudents!: number;
+  @Field(() => Float) totalEarnings!: number;
+  @Field(() => Int) totalCourses!: number;
+  @Field(() => Int) totalLiveSessions!: number;
+}
+
+@ObjectType()
+class EarningsChartPoint {
+  @Field() date!: string;
+  @Field(() => Float) amount!: number;
+}
+
+@ObjectType()
+class CreatorPublicProfile {
+  @Field(() => User) user!: User;
+  @Field(() => Int) totalStudents!: number;
+  @Field(() => Int) totalCourses!: number;
+  @Field(() => Float) avgRating!: number;
+  @Field(() => [Course]) courses!: Course[];
 }

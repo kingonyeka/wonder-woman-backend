@@ -48,6 +48,13 @@ export class OrdersResolver {
 
   // ─── Cart Queries ─────────────────────────────────────────────────────────────
 
+  /** cartCount — powers the badge number on the cart icon in nav */
+  @Query(() => Int, { name: 'cartCount' })
+  async getCartCount(@CurrentUser() user: User): Promise<number> {
+    const cart = await this.ordersService.getCart(user.id);
+    return cart.items.length;
+  }
+
   /**
    * myCart — powers the Cart page (Image 6).
    *

@@ -8,6 +8,7 @@ import { UsersResolver } from './users.resolver';
 import { UsersController } from './users.controller';
 import { User } from './entities/user.entity';
 import { UserProfile } from './entities/user-profile.entity';
+import { UserStreak } from './entities/user-streak.entity';
 import { AuthModule } from '../auth/auth.module';
 import { CloudinaryModule } from '../../infrastructure/cloudinary/cloudinary.module';
 
@@ -15,16 +16,12 @@ import { CloudinaryModule } from '../../infrastructure/cloudinary/cloudinary.mod
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, UserProfile]),
+    TypeOrmModule.forFeature([User, UserProfile, UserStreak]),
 
-    // memoryStorage keeps files in RAM buffer — never written to disk.
-    // The buffer is what Cloudinary's upload_stream expects.
     MulterModule.register({ storage: memoryStorage() }),
 
-    // Provides JwtAuthGuard and RolesGuard (used by UsersController and UsersResolver)
     AuthModule,
 
-    // Provides CloudinaryService — no need to re-declare it in providers
     CloudinaryModule,
   ],
   providers: [UsersService, UsersResolver],
