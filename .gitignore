@@ -61,3 +61,6 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # TypeScript
 tsconfig.build.json
+
+WWS_API_Documentation.md
+WWS_PLAYGROUND_QUERIES.graphql
