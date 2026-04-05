@@ -107,8 +107,9 @@ export class AuthService {
       await manager.save(UserStreak, manager.create(UserStreak, { user: savedUser }));
     });
 
+    // Only send verification email on registration.
+    // Welcome email is sent after the user clicks the verification link.
     await this.verificationMail.send(email, input.firstName, verificationToken);
-    this.welcomeMail.send(email, input.firstName).catch(() => null);
 
     return {
       success: true,
@@ -121,6 +122,7 @@ export class AuthService {
   async verifyEmail(token: string): Promise<{ redirectUrl: string }> {
     const user = await this.userRepo.findOne({
       where: { emailVerificationToken: token },
+      relations: ['profile'],
     });
 
     if (!user) {
@@ -138,7 +140,13 @@ export class AuthService {
     user.emailVerificationExpires = null;
     await this.userRepo.save(user);
 
-    const loginPath = user.role === UserRole.CREATOR ? '/creator/login' : '/login';
+    // Welcome email is dispatched here — only after the user has confirmed
+    // their email address. Fire-and-forget so it doesn't block the redirect.
+    this.welcomeMail
+      .send(user.email, user.profile?.firstName || '')
+      .catch(() => null);
+
+    const loginPath = user.role === UserRole.CREATOR ? '/creator-login' : '/creator-login';
     return {
       redirectUrl: `${this.config.get('FRONTEND_URL')}${loginPath}?verified=true`,
     };
@@ -230,6 +238,11 @@ export class AuthService {
         });
 
         await manager.save(NotificationSettings, notificationSettings);
+
+        // Google users are auto-verified — send welcome email immediately
+        this.welcomeMail
+          .send(savedUser.email, profile.firstName)
+          .catch(() => null);
 
         return savedUser;
       });
@@ -401,5 +414,12 @@ export class AuthService {
     );
 
     return safeResponse;
+  }
+
+  // ─── Logout from all devices ──────────────────────────────────────────────────
+
+  async logoutFromAllDevices(userId: string): Promise<MessageResponse> {
+    await this.userRepo.increment({ id: userId }, 'tokenVersion', 1);
+    return { success: true, message: 'Logged out from all devices successfully' };
   }
 }

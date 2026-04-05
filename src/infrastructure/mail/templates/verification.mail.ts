@@ -88,7 +88,6 @@ export class VerificationMail {
   <div class="wrapper">
     <div class="top-bar"></div>
     <div class="card">
-      <!-- Logo -->
       <div class="logo-row">
         <div style="font-size:32px;">🌟</div>
         <div class="logo-text">PO<span>WA</span></div>
@@ -112,7 +111,6 @@ export class VerificationMail {
         <a href="${verifyUrl}">${verifyUrl}</a>
       </div>
 
-      <!-- Note box -->
       <div class="note-box">
         <div class="note-title">🛡️ Note</div>
         <p>
@@ -121,7 +119,6 @@ export class VerificationMail {
         </p>
       </div>
 
-      <!-- Help section -->
       <div class="help-section">
         <h2>Need help?</h2>
         <p>Our customer support team is available to assist you:</p>
@@ -132,7 +129,6 @@ export class VerificationMail {
       </div>
     </div>
 
-    <!-- Footer -->
     <div class="footer">
       <div class="social-row">
         <div class="social-icon">
