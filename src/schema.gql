@@ -17,11 +17,6 @@ input AddToCartInput {
   courseId: String!
 }
 
-type AuthResponse {
-  accessToken: String!
-  user: User!
-}
-
 type CartItem {
   addedAt: DateTime!
   course: Course!
@@ -390,6 +385,10 @@ input LoginInput {
   password: String!
 }
 
+type LoginResponse {
+  user: User!
+}
+
 type MessageResponse {
   message: String!
   success: Boolean!
@@ -402,7 +401,7 @@ type Mutation {
   addToCart(input: AddToCartInput!): MessageResponse!
 
   """Login as an admin"""
-  adminLogin(input: LoginInput!): AuthResponse!
+  adminLogin(input: LoginInput!): LoginResponse!
   applyPromoCode(code: String!): PromoCodeResponse!
   cancelLiveSession(sessionId: String!): MessageResponse!
   changePassword(input: ChangePasswordInput!): MessageResponse!
@@ -425,8 +424,8 @@ type Mutation {
   createPromoCode(code: String!, discountType: String!, discountValue: Float!, expiresAt: DateTime, maxUses: Int): PromoCode!
   createSection(input: CreateSectionInput!): CourseSection!
 
-  """Login as an Creator"""
-  creatorLogin(input: LoginInput!): AuthResponse!
+  """Login as a creator"""
+  creatorLogin(input: LoginInput!): LoginResponse!
 
   """Register a new Creator account"""
   creatorRegister(input: RegisterInput!): MessageResponse!
@@ -451,6 +450,9 @@ type Mutation {
   goLive(sessionId: String!): LiveSession!
   initiateCheckout(input: CheckoutInput!): CheckoutResult!
   likePost(postId: String!): MessageResponse!
+
+  """Log out — clears the auth cookie"""
+  logout: MessageResponse!
   logoutFromAllDevices: MessageResponse!
   markAllNotificationsRead: MessageResponse!
   markLectureComplete(lectureId: String!): MessageResponse!
@@ -488,7 +490,7 @@ type Mutation {
   updateTicketStatus(status: String!, ticketId: String!): SupportTicket!
 
   """Login as a student"""
-  userLogin(input: LoginInput!): AuthResponse!
+  userLogin(input: LoginInput!): LoginResponse!
 
   """Register a new student account"""
   userRegister(input: RegisterInput!): MessageResponse!

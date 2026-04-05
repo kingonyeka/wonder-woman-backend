@@ -1,17 +1,23 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
-  // CORS — allows your Next.js frontend to talk to this API
+  // Cookie parser — must come before everything else
+  // This lets us read req.cookies in the JWT strategy and auth resolver
+  app.use(cookieParser());
+
+  // CORS — credentials: true is required for cookies to be sent cross-origin
+  // The origin must be an exact match (no wildcards when credentials are used)
   app.enableCors({
     origin: process.env.FRONTEND_URL || 'http://localhost:3000',
     credentials: true,
   });
 
-  // global validation — enforces all DTOs automatically
+  // Global validation — enforces all DTOs automatically
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -20,7 +26,7 @@ async function bootstrap() {
     }),
   );
 
-  // health check endpoint — used by Docker to monitor the container
+  // Health check endpoint — used by Docker to monitor the container
   app.getHttpAdapter().get('/health', (req, res) => {
     res.status(200).json({
       status: 'ok',

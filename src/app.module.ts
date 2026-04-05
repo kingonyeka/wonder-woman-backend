@@ -1,5 +1,3 @@
-
-
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -15,7 +13,7 @@ import { MailModule } from './infrastructure/mail/mail.module';
 import { AppResolver } from './app.resolver';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
-import { NotificationSettingsModule } from "./modules/notifications/notification.settings.module"
+import { NotificationSettingsModule } from './modules/notifications/notification.settings.module';
 import { LiveSessionsModule } from './modules/live-sessions/live-session.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { OrdersModule } from './modules/orders/order.module';
@@ -35,7 +33,10 @@ import { ChatModule } from './modules/chat/chat.module';
       autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
       sortSchema: true,
       playground: true,
-      context: ({ req }) => ({ req }),
+      // Expose BOTH req and res in the GraphQL context.
+      // req is needed for reading cookies in JwtStrategy.
+      // res is needed for setting/clearing cookies in AuthResolver login/logout mutations.
+      context: ({ req, res }) => ({ req, res }),
     }),
 
     ThrottlerModule.forRoot([

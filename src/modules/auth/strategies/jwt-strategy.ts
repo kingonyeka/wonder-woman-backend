@@ -4,11 +4,11 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { Request } from 'express';
 import { User } from '../../users/entities/user.entity';
 
-
 export interface JwtPayload {
-  sub: string;      
+  sub: string;
   email: string;
   role: string;
   tokenVersion: number;
@@ -24,9 +24,17 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     private userRepo: Repository<User>,
   ) {
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      // Try cookie first, then fall back to Bearer token header.
+      // Cookie is used by the browser in production.
+      // Bearer token fallback keeps the GraphQL playground working in dev.
+      jwtFromRequest: ExtractJwt.fromExtractors([
+        (req: Request) => req?.cookies?.access_token ?? null,
+        ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ]),
       ignoreExpiration: false,
       secretOrKey: config.get<string>('JWT_SECRET') || '',
+      // Pass the full request object through so we can read cookies above
+      passReqToCallback: false,
     });
   }
 
@@ -37,12 +45,10 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new UnauthorizedException('User not found or account is inactive');
     }
 
-     if (user.tokenVersion !== payload.tokenVersion) {
-      throw new UnauthorizedException(
-        'Session expired. Please log in again.',
-      );
+    if (user.tokenVersion !== payload.tokenVersion) {
+      throw new UnauthorizedException('Session expired. Please log in again.');
     }
 
-    return user; 
+    return user;
   }
 }
