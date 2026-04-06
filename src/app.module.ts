@@ -33,6 +33,8 @@ import { ChatModule } from './modules/chat/chat.module';
       autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
       sortSchema: true,
       playground: true,
+      // Disable CSRF prevention — security is handled by CORS + HttpOnly cookies
+      csrfPrevention: false,
       // Expose BOTH req and res in the GraphQL context.
       // req is needed for reading cookies in JwtStrategy.
       // res is needed for setting/clearing cookies in AuthResolver login/logout mutations.

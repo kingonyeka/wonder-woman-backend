@@ -32,6 +32,7 @@ export class CartItem {
   @JoinColumn()
   course!: Course;
 
+  @Field()
   @Column()
   courseId!: string;
 

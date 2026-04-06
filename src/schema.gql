@@ -20,6 +20,7 @@ input AddToCartInput {
 type CartItem {
   addedAt: DateTime!
   course: Course!
+  courseId: String!
   id: ID!
   user: User!
 }
