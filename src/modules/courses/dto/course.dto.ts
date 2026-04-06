@@ -21,7 +21,7 @@ import {
 import { Type } from 'class-transformer';
 import { Course } from '../entities/course.entity';
 
-// ─── Create Course (Creator) ──────────────────────────────────────────────────
+// ─── Create Course ────────────────────────────────────────────────────────────
 
 @InputType()
 export class CreateCourseInput {
@@ -125,7 +125,7 @@ export class CreateLectureInput {
   content?: string;
 }
 
-// ─── Course Filter / Search (Image 1) ────────────────────────────────────────
+// ─── Course Filter ────────────────────────────────────────────────────────────
 
 @InputType()
 export class CourseFilterInput {
@@ -142,24 +142,20 @@ export class CourseFilterInput {
   @Type(() => Number)
   limit: number = 9;
 
-  // Search bar — "Search courses by title or instructor..." (Image 1)
   @Field({ nullable: true })
   @IsOptional()
   @IsString()
   search?: string;
 
-  // "Free course" / "Paid course" / null = All (Image 1 tabs)
   @Field({ nullable: true })
   @IsOptional()
   isFree?: boolean;
 
-  // "All categories" dropdown (Image 1)
   @Field({ nullable: true })
   @IsOptional()
   @IsUUID()
   categoryId?: string;
 
-  // "Alphabetical" dropdown (Image 1)
   @Field({ defaultValue: 'createdAt' })
   @IsOptional()
   @IsString()
@@ -190,7 +186,6 @@ export class PaginatedCoursesResponse {
   @Field()
   hasNextPage!: boolean;
 
-  // Filter tab counts (Image 1: All 1024, Free 224, Paid 800)
   @Field(() => Int)
   totalFree!: number;
 
@@ -198,7 +193,7 @@ export class PaginatedCoursesResponse {
   totalPaid!: number;
 }
 
-// ─── Mux Direct Upload Response (for uploading lecture videos) ────────────────
+// ─── Mux Direct Upload Response ───────────────────────────────────────────────
 
 @ObjectType()
 export class MuxUploadResponse {
@@ -207,4 +202,21 @@ export class MuxUploadResponse {
 
   @Field()
   uploadUrl!: string;
+}
+
+// ─── Learner Stats (student dashboard overview) ───────────────────────────────
+
+@ObjectType()
+export class LearnerStats {
+  @Field(() => Int)
+  coursesCompleted!: number;
+
+  @Field(() => Int)
+  coursesOngoing!: number;
+
+  @Field(() => Int)
+  certificatesEarned!: number;
+
+  @Field(() => Float)
+  hoursLearned!: number;
 }
