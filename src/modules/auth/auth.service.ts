@@ -27,6 +27,7 @@ import { NotificationSettings } from '../notifications/entities/notification.set
 import { GoogleProfile } from './strategies/google.strategy';
 import { VerificationMail } from '../../infrastructure/mail/templates/verification.mail';
 import { PasswordResetMail } from '../../infrastructure/mail/templates/password-reset.mail';
+import { PasswordResetSuccessMail } from '../../infrastructure/mail/templates/password-reset-success.mail';
 import { WelcomeMail } from '../../infrastructure/mail/templates/welcome.mail';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 
@@ -44,6 +45,7 @@ export class AuthService {
     private config: ConfigService,
     private verificationMail: VerificationMail,
     private passwordResetMail: PasswordResetMail,
+    private passwordResetSuccessMail: PasswordResetSuccessMail,
     private welcomeMail: WelcomeMail,
   ) {}
 
@@ -140,8 +142,7 @@ export class AuthService {
     user.emailVerificationExpires = null;
     await this.userRepo.save(user);
 
-    // Welcome email is dispatched here — only after the user has confirmed
-    // their email address. Fire-and-forget so it doesn't block the redirect.
+    // Welcome email — fire-and-forget so it doesn't block the redirect
     this.welcomeMail
       .send(user.email, user.profile?.firstName || '')
       .catch(() => null);
@@ -321,6 +322,7 @@ export class AuthService {
   async resetPassword(input: ResetPasswordInput): Promise<MessageResponse> {
     const user = await this.userRepo.findOne({
       where: { passwordResetToken: input.token },
+      relations: ['profile'],
     });
 
     if (!user) {
@@ -337,6 +339,11 @@ export class AuthService {
     user.passwordResetToken = null;
     user.passwordResetExpires = null;
     await this.userRepo.save(user);
+
+    // Fire-and-forget — don't block the response on email delivery
+    this.passwordResetSuccessMail
+      .send(user.email, user.profile?.firstName || '')
+      .catch(() => null);
 
     return {
       success: true,

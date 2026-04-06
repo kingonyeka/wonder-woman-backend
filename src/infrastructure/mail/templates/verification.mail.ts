@@ -11,8 +11,9 @@ export class VerificationMail {
 
   async send(to: string, name: string, token: string): Promise<void> {
     const apiUrl = this.config.get<string>('API_URL') ?? 'http://localhost:4000';
+    const frontendUrl = this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
     const verifyUrl = `${apiUrl}/auth/verify-email?token=${token}`;
-    const supportEmail = this.config.get<string>('SUPPORT_EMAIL') ?? 'support@wonderwomanschool.com';
+    const supportEmail = this.config.get<string>('SUPPORT_EMAIL') ?? 'support@powagency.com';
 
     const html = `
 <!DOCTYPE html>
@@ -21,157 +22,196 @@ export class VerificationMail {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Verify your email address</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { background-color: #e8eaf0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    .wrapper { max-width: 620px; margin: 40px auto; }
-    .top-bar { height: 6px; background: linear-gradient(to right, #8b0000, #1a1a4e); border-radius: 4px 4px 0 0; }
-    .card { background: #ffffff; padding: 48px 48px 40px; }
-    .logo-row { display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
-    .logo-icon { width: 52px; height: 52px; border-radius: 10px; }
-    .logo-text { font-size: 28px; font-weight: 800; color: #8b0000; letter-spacing: 1px; }
-    .logo-text span { color: #1a1a4e; }
-    h1 { font-size: 26px; font-weight: 700; color: #1a1a2e; text-align: center; margin-bottom: 28px; }
-    p { font-size: 15px; color: #333; line-height: 1.6; margin-bottom: 12px; }
-    .btn-row { text-align: center; margin: 32px 0; }
-    .btn {
-      display: inline-block;
-      background-color: #1a1a4e;
-      color: #ffffff !important;
-      text-decoration: none;
-      padding: 14px 36px;
-      border-radius: 6px;
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: 0.3px;
-    }
-    .copy-link { text-align: center; margin-bottom: 28px; }
-    .copy-link p { font-size: 13px; color: #666; margin-bottom: 6px; }
-    .copy-link a { color: #1a56db; font-size: 13px; word-break: break-all; }
-    .note-box {
-      background: #f0f2f8;
-      border-radius: 8px;
-      padding: 18px 20px;
-      margin-bottom: 32px;
-    }
-    .note-box .note-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: #1a1a4e;
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .note-box p { font-size: 13px; color: #444; margin: 0; }
-    .help-section { margin-top: 8px; }
-    .help-section h2 { font-size: 16px; font-weight: 700; color: #1a1a2e; margin-bottom: 6px; }
-    .help-section p { font-size: 14px; color: #555; margin-bottom: 8px; }
-    .help-section .email-row { display: flex; align-items: center; gap: 8px; }
-    .help-section .email-row a { font-size: 14px; color: #1a1a4e; text-decoration: none; font-weight: 500; }
-    .footer { background: #e8eaf0; padding: 32px 20px; text-align: center; }
-    .social-row { display: flex; justify-content: center; gap: 16px; margin-bottom: 20px; }
-    .social-icon {
-      width: 40px; height: 40px; border-radius: 50%;
-      border: 1px solid #ccc; background: #fff;
-      display: inline-flex; align-items: center; justify-content: center;
-    }
-    .social-icon img { width: 18px; height: 18px; }
-    .footer p { font-size: 12px; color: #777; margin-bottom: 4px; }
-    .footer-links { margin: 10px 0; }
-    .footer-links a { font-size: 12px; color: #1a56db; text-decoration: none; margin: 0 6px; }
-    .store-row { display: flex; justify-content: center; gap: 16px; margin-top: 20px; }
-    .store-badge { height: 40px; }
-  </style>
 </head>
-<body>
-  <div class="wrapper">
-    <div class="top-bar"></div>
-    <div class="card">
-      <div class="logo-row">
-        <div style="font-size:32px;">🌟</div>
-        <div class="logo-text">PO<span>WA</span></div>
-      </div>
+<body style="margin:0;padding:0;background-color:#e8eaf0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#e8eaf0;">
+    <tr>
+      <td align="center" style="padding:40px 20px;">
 
-      <h1>Verify your email address</h1>
+        <table width="996" cellpadding="0" cellspacing="0" border="0" style="max-width:996px;width:100%;">
 
-      <p>Hello ${name},</p>
-      <p>
-        Welcome to Wonder Woman School! We are excited to have you on board.
-        To complete your registration, please verify your account by clicking
-        on the button below.
-      </p>
+          <!-- Top gradient bar -->
+          <tr>
+            <td style="height:6px;background:linear-gradient(to right,#8b0000,#1a1a4e);font-size:0;">&nbsp;</td>
+          </tr>
 
-      <div class="btn-row">
-        <a class="btn" href="${verifyUrl}">Verify email address</a>
-      </div>
+          <!-- White card -->
+          <tr>
+            <td style="background:#ffffff;padding:48px 48px 40px;">
 
-      <div class="copy-link">
-        <p>Or copy and paste this link into your browser</p>
-        <a href="${verifyUrl}">${verifyUrl}</a>
-      </div>
+              <!-- Logo — table cell centering, no flexbox -->
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:32px;">
+                <tr>
+                  <td align="center">
+                    <img
+                      src="https://res.cloudinary.com/dgfkggmwv/image/upload/v1775442009/logo_uq50hm.svg"
+                      alt="POWA"
+                      width="299"
+                      height="75"
+                      style="display:block;border:0;outline:none;"
+                    />
+                  </td>
+                </tr>
+              </table>
 
-      <div class="note-box">
-        <div class="note-title">🛡️ Note</div>
-        <p>
-          This verification link will expire in 24 hours. Please do not share
-          this email with anyone for your account security.
-        </p>
-      </div>
+              <!-- Heading -->
+              <h1 style="font-size:32px;font-weight:500;color:#334155;text-align:center;margin:0 0 28px 0;">
+                Verify your email address
+              </h1>
 
-      <div class="help-section">
-        <h2>Need help?</h2>
-        <p>Our customer support team is available to assist you:</p>
-        <div class="email-row">
-          <span>✉️</span>
-          <a href="mailto:${supportEmail}">${supportEmail}</a>
-        </div>
-      </div>
-    </div>
+              <!-- Body text -->
+              <p style="font-size:16px;color:#334155;line-height:1.6;margin:0 0 12px 0;">Hello ${name},</p>
+              <p style="font-size:16px;color:#334155;line-height:1.6;margin:0 0 12px 0;">
+                Welcome to Wonder Woman School! We are excited to have you on board.
+                To complete your registration, please verify your account by clicking
+                on the button below.
+              </p>
 
-    <div class="footer">
-      <div class="social-row">
-        <div class="social-icon">
-          <img src="https://cdn-icons-png.flaticon.com/512/733/733547.png" alt="Facebook" />
-        </div>
-        <div class="social-icon">
-          <img src="https://cdn-icons-png.flaticon.com/512/733/733579.png" alt="Twitter" />
-        </div>
-        <div class="social-icon">
-          <img src="https://cdn-icons-png.flaticon.com/512/3046/3046121.png" alt="TikTok" />
-        </div>
-        <div class="social-icon">
-          <img src="https://cdn-icons-png.flaticon.com/512/174/174855.png" alt="Instagram" />
-        </div>
-      </div>
-      <p>Copyright © 2025 Wonder Woman School. All rights reserved</p>
-      <p>Lagos, Nigeria.</p>
-      <div class="footer-links">
-        <a href="#">Unsubscribe</a> •
-        <a href="#">Privacy Policy</a> •
-        <a href="#">Terms of Service</a>
-      </div>
-      <div class="store-row">
-        <img
-          class="store-badge"
-          src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg"
-          alt="Get it on Google Play"
-        />
-        <img
-          class="store-badge"
-          src="https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg"
-          alt="Download on the App Store"
-        />
-      </div>
-    </div>
-  </div>
+              <!-- CTA button — line-height instead of flexbox for vertical centering -->
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0;">
+                <tr>
+                  <td align="center">
+                    <a
+                      href="${verifyUrl}"
+                      style="display:inline-block;background-color:#1E3A6F;color:#ffffff;text-decoration:none;border-radius:12px;width:198px;font-size:16px;font-weight:500;letter-spacing:0.3px;line-height:44px;text-align:center;mso-padding-alt:0;">
+                      Verify email address
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Copy link -->
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:28px;">
+                <tr>
+                  <td align="center">
+                    <p style="font-size:16px;color:#334155;margin:0 0 6px 0;">Or copy and paste this link into your browser</p>
+                    <a href="${verifyUrl}" style="color:#2563EB;font-size:16px;word-break:break-all;">${verifyUrl}</a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Note box -->
+              <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:32px;">
+                <tr>
+                  <td style="background:#E8EDF5;border-radius:16px;padding:18px 20px;">
+                    <p style="font-size:18px;font-weight:500;color:#1E3A6F;margin:0 0 8px 0;">
+                      🛡️ Note
+                    </p>
+                    <p style="font-size:16px;color:#475569;margin:0;line-height:1.6;">
+                      This verification link will expire in 24 hours. Please do not share
+                      this email with anyone for your account security.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Help section -->
+              <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td>
+                    <h2 style="font-size:20px;font-weight:500;color:#334155;margin:0 0 6px 0;">
+                      Need help?
+                    </h2>
+                    <p style="font-size:16px;color:#334155;margin:0 0 8px 0;">
+                      Our customer support team is available to assist you:
+                    </p>
+                    <table cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td style="padding-right:8px;vertical-align:middle;font-size:24px;">✉️</td>
+                        <td style="vertical-align:middle;">
+                          <a href="mailto:${supportEmail}" style="font-size:16px;color:#334155;text-decoration:none;font-weight:500;">
+                            ${supportEmail}
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background:#e8eaf0;padding:32px 20px;text-align:center;">
+
+              <!-- Social icons -->
+              <table cellpadding="0" cellspacing="0" border="0" align="center" style="margin-bottom:20px;">
+                <tr>
+                  <td style="padding:0 8px;">
+                    <a href="#" style="display:inline-block;width:40px;height:40px;border-radius:50%;border:1px solid #ccc;background:#fff;">
+                      <img src="https://cdn-icons-png.flaticon.com/512/733/733547.png" alt="Facebook" width="18" height="18" style="display:block;margin:11px auto 0;" />
+                    </a>
+                  </td>
+                  <td style="padding:0 8px;">
+                    <a href="#" style="display:inline-block;width:40px;height:40px;border-radius:50%;border:1px solid #ccc;background:#fff;">
+                      <img src="https://cdn-icons-png.flaticon.com/512/733/733579.png" alt="Twitter" width="18" height="18" style="display:block;margin:11px auto 0;" />
+                    </a>
+                  </td>
+                  <td style="padding:0 8px;">
+                    <a href="#" style="display:inline-block;width:40px;height:40px;border-radius:50%;border:1px solid #ccc;background:#fff;">
+                      <img src="https://cdn-icons-png.flaticon.com/512/3046/3046121.png" alt="TikTok" width="18" height="18" style="display:block;margin:11px auto 0;" />
+                    </a>
+                  </td>
+                  <td style="padding:0 8px;">
+                    <a href="#" style="display:inline-block;width:40px;height:40px;border-radius:50%;border:1px solid #ccc;background:#fff;">
+                      <img src="https://cdn-icons-png.flaticon.com/512/174/174855.png" alt="Instagram" width="18" height="18" style="display:block;margin:11px auto 0;" />
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="font-size:16px;color:#64748B;margin:0 0 4px 0;">Copyright &copy; 2025 POWA. All rights reserved</p>
+              <p style="font-size:16px;color:#64748B;margin:0 0 10px 0;">Address, line.</p>
+
+              <!-- Footer links — no font-size:0 wrapper -->
+              <table cellpadding="0" cellspacing="0" border="0" align="center" style="margin-bottom:20px;">
+                <tr>
+                  <td style="padding:0 4px;">
+                    <a href="${frontendUrl}/unsubscribe" style="font-size:16px;color:#2563EB;text-decoration:none;">Unsubscribe</a>
+                  </td>
+                  <td style="font-size:16px;color:#64748B;padding:0 4px;">&bull;</td>
+                  <td style="padding:0 4px;">
+                    <a href="${frontendUrl}/privacy" style="font-size:16px;color:#2563EB;text-decoration:none;">Privacy Policy</a>
+                  </td>
+                  <td style="font-size:16px;color:#64748B;padding:0 4px;">&bull;</td>
+                  <td style="padding:0 4px;">
+                    <a href="${frontendUrl}/terms" style="font-size:16px;color:#2563EB;text-decoration:none;">Terms of Service</a>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- App store badges -->
+              <table cellpadding="0" cellspacing="0" border="0" align="center">
+                <tr>
+                  <td style="padding:0 8px;">
+                    <a href="#">
+                      <img src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg" alt="Get it on Google Play" height="40" style="display:block;" />
+                    </a>
+                  </td>
+                  <td style="padding:0 8px;">
+                    <a href="#">
+                      <img src="https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg" alt="Download on the App Store" height="40" style="display:block;" />
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>
     `.trim();
 
     await this.mail.send(
       to,
-      'Verify your email address — Wonder Woman School',
+      'Verify your email address — Wonder Woman',
       html,
     );
   }
