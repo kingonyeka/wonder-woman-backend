@@ -551,6 +551,41 @@ export class CoursesService {
     return this.progressRepo.find({ where: { courseId, userId } });
   }
 
+  async getLastActiveCourse(
+    userId: string,
+  ): Promise<{ course: Course; progressPercent: number } | null> {
+    // Find the most recently watched lecture across all courses
+    const lastProgress = await this.progressRepo.findOne({
+      where: { userId },
+      order: { completedAt: 'DESC' },
+    });
+
+    if (!lastProgress) return null;
+
+    // Load the full course with sections and lectures for progress calculation
+    const course = await this.courseRepo.findOne({
+      where: { id: lastProgress.courseId },
+      relations: ['sections', 'sections.lectures'],
+    });
+
+    if (!course) return null;
+
+    const totalLectures = course.sections?.reduce(
+      (sum, s) => sum + (s.lectures?.length ?? 0),
+      0,
+    ) ?? 0;
+
+    if (totalLectures === 0) return { course, progressPercent: 0 };
+
+    const completedCount = await this.progressRepo.count({
+      where: { courseId: course.id, userId },
+    });
+
+    const progressPercent = Math.round((completedCount / totalLectures) * 100);
+
+    return { course, progressPercent };
+  }
+
   private async checkCourseCompletion(
     courseId: string,
     userId: string,
@@ -849,4 +884,3 @@ export class CoursesService {
     };
   }
 }
-

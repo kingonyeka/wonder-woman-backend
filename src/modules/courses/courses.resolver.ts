@@ -239,6 +239,18 @@ export class CoursesResolver {
     return this.coursesService.getLectureProgress(courseId, user.id);
   }
 
+  /**
+   * lastActiveCourse — returns the course the user most recently watched
+   * a lecture in, along with their progress percentage.
+   * Used by the WelcomeBanner "Resume last course" button.
+   */
+  @Query(() => LastActiveCourseResponse, { name: 'lastActiveCourse', nullable: true })
+  getLastActiveCourse(
+    @CurrentUser() user: User,
+  ): Promise<{ course: Course; progressPercent: number } | null> {
+    return this.coursesService.getLastActiveCourse(user.id);
+  }
+
   // ─── Course Resources ─────────────────────────────────────────────────────────
 
   @Query(() => [CourseResource], { name: 'courseResources' })
@@ -336,6 +348,15 @@ submitReview(
 }
 
 // ─── Response Types ───────────────────────────────────────────────────────────
+
+@ObjectType()
+class LastActiveCourseResponse {
+  @Field(() => Course)
+  course!: Course;
+
+  @Field(() => Int)
+  progressPercent!: number;
+}
 
 @ObjectType()
 class CreatorDashboardStats {

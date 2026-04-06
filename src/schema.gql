@@ -321,6 +321,11 @@ The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://
 """
 scalar JSON
 
+type LastActiveCourseResponse {
+  course: Course!
+  progressPercent: Int!
+}
+
 type LectureProgress {
   completedAt: DateTime!
   id: ID!
@@ -713,6 +718,7 @@ type Query {
   isFollowing(creatorId: String!): Boolean!
   isPostLiked(postId: String!): Boolean!
   isRegistered(sessionId: String!): Boolean!
+  lastActiveCourse: LastActiveCourseResponse
   lectureProgress(courseId: String!): [LectureProgress!]!
   liveNow: [LiveSession!]!
   liveSession(id: String!): LiveSession!
