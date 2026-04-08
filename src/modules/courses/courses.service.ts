@@ -6,7 +6,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike } from 'typeorm';
+import { Repository, ILike, In } from 'typeorm';
 
 import { Course, CourseStatus } from './entities/course.entity';
 import { CourseCategory } from './entities/course-category.entity';
@@ -882,5 +882,74 @@ export class CoursesService {
       avgRating: parseFloat(avgRating.toFixed(2)),
       courses,
     };
+  }
+
+  // ─── Learner Stats ────────────────────────────────────────────────────────────
+  // Powers the Overview Stats cards on the student dashboard:
+  // Courses Completed, Courses Ongoing, Certificates Earned, Hours Learned
+
+  async getLearnerStats(userId: string): Promise<{
+    coursesCompleted: number;
+    coursesOngoing: number;
+    certificatesEarned: number;
+    hoursLearned: number;
+  }> {
+    // Load all enrollments for this user, with course + sections + lectures
+    const enrollments = await this.enrollmentRepo.find({
+      where: { userId },
+      relations: ['course', 'course.sections', 'course.sections.lectures'],
+    });
+
+    if (!enrollments.length) {
+      return { coursesCompleted: 0, coursesOngoing: 0, certificatesEarned: 0, hoursLearned: 0 };
+    }
+
+    // Load all progress records for this user in one query
+    const allProgress = await this.progressRepo.find({ where: { userId } });
+    const completedLectureIds = new Set(allProgress.map((p) => p.lectureId));
+
+    let coursesCompleted = 0;
+    let coursesOngoing = 0;
+    let certificatesEarned = 0;
+    let totalSecondsLearned = 0;
+
+    for (const enrollment of enrollments) {
+      const course = enrollment.course;
+      if (!course) continue;
+
+      // Collect all lecture IDs and their durations for this course
+      const allLectures = (course.sections ?? []).flatMap((s) => s.lectures ?? []);
+      const totalLectures = allLectures.length;
+
+      if (totalLectures === 0) continue;
+
+      // Count how many lectures the user completed in this course
+      const completedInCourse = allLectures.filter((l) =>
+        completedLectureIds.has(l.id),
+      ).length;
+
+      // Sum duration of completed lectures
+      allLectures
+        .filter((l) => completedLectureIds.has(l.id))
+        .forEach((l) => { totalSecondsLearned += l.durationSeconds ?? 0; });
+
+      if (completedInCourse === totalLectures) {
+        coursesCompleted++;
+      } else if (completedInCourse > 0) {
+        coursesOngoing++;
+      } else {
+        // Enrolled but not started — still counts as ongoing
+        coursesOngoing++;
+      }
+
+      // Certificate is issued when enrollment.certificateUrl is set
+      if (enrollment.certificateUrl) {
+        certificatesEarned++;
+      }
+    }
+
+    const hoursLearned = parseFloat((totalSecondsLearned / 3600).toFixed(1));
+
+    return { coursesCompleted, coursesOngoing, certificatesEarned, hoursLearned };
   }
 }

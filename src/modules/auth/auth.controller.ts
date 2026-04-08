@@ -102,6 +102,55 @@ export class AuthController {
     }
   }
 
+//   @Get('google/callback')
+//   @UseGuards(GoogleAuthGuard)
+//   async googleCallback(
+//   @Req() req: Request & { user: GoogleProfile },
+//   @Query('state') state: string,
+//   @Res() res: Response,
+// ) {
+//   let role: UserRole = UserRole.USER;
+
+//   try {
+//     const parsed = JSON.parse(decodeURIComponent(state || '{}'));
+//     if (parsed.role === 'creator') role = UserRole.CREATOR;
+//   } catch {
+//     // ignore — default USER
+//   }
+
+//   try {
+//     const { accessToken, user } = await this.authService.handleGoogleAuth(
+//       req.user,
+//       role,
+//     );
+
+//     if (!user) {
+//       throw new Error('Google auth returned no user');
+//     }
+
+//     const frontendUrl = this.config.get<string>('FRONTEND_URL');
+
+//     // ✅ Set secure HTTP-only cookie
+//     res.cookie('accessToken', accessToken, {
+//       httpOnly: true,
+//       secure: false, // ⚠️ set to true in production (HTTPS)
+//       sameSite: 'lax',
+//       // optional:
+//       // maxAge: 1000 * 60 * 60 * 24, // 1 day
+//     });
+
+//     // ✅ Clean redirect — NO token in URL
+//     return res.redirect(`${frontendUrl}/dashboard`);
+//   } catch (err) {
+//     const frontendUrl = this.config.get<string>('FRONTEND_URL');
+//     const message = err instanceof Error ? err.message : 'Unknown error';
+
+//     return res.redirect(
+//       `${frontendUrl}/auth/error?message=${encodeURIComponent(message)}`,
+//     );
+//   }
+// }
+
   // ─── Email Verification ────────────────────────────────────────────────────────
 
   /**

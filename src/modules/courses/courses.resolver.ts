@@ -314,6 +314,15 @@ submitReview(
     return this.coursesService.getCreatorDashboard(user.id);
   }
 
+  // ─── Learner Stats ────────────────────────────────────────────────────────────
+  // Powers the four Overview Stats cards on the student dashboard.
+  // Available to all authenticated users (students + creators).
+
+  @Query(() => LearnerStatsResponse, { name: 'learnerStats' })
+  getLearnerStats(@CurrentUser() user: User): Promise<LearnerStatsResponse> {
+    return this.coursesService.getLearnerStats(user.id);
+  }
+
   @Roles(UserRole.CREATOR, UserRole.ADMIN)
   @Query(() => [EarningsChartPoint], { name: 'earningsChart' })
   getEarningsChart(
@@ -379,4 +388,20 @@ class CreatorPublicProfile {
   @Field(() => Int) totalCourses!: number;
   @Field(() => Float) avgRating!: number;
   @Field(() => [Course]) courses!: Course[];
+}
+
+
+@ObjectType()
+class LearnerStatsResponse {
+  @Field(() => Int)
+  coursesCompleted!: number;
+
+  @Field(() => Int)
+  coursesOngoing!: number;
+
+  @Field(() => Int)
+  certificatesEarned!: number;
+
+  @Field(() => Float)
+  hoursLearned!: number;
 }
