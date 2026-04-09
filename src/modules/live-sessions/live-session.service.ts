@@ -86,6 +86,7 @@ export class LiveSessionsService {
   async getLiveNow(): Promise<LiveSession[]> {
     return this.sessionRepo.find({
       where: { status: LiveSessionStatus.LIVE },
+      relations: ['host', 'host.profile'],
       order: { startedAt: 'DESC' },
       take: 6,
     });
@@ -98,6 +99,8 @@ export class LiveSessionsService {
 
     const [sessions, total] = await this.sessionRepo
       .createQueryBuilder('s')
+      .leftJoinAndSelect('s.host', 'host')
+      .leftJoinAndSelect('host.profile', 'profile')
       .where('s.status = :status', { status: LiveSessionStatus.SCHEDULED })
       .andWhere('s.scheduledAt > :now', { now })
       .orderBy('s.scheduledAt', 'ASC')
@@ -120,6 +123,8 @@ export class LiveSessionsService {
 
     const [sessions, total] = await this.sessionRepo
       .createQueryBuilder('s')
+      .leftJoinAndSelect('s.host', 'host')
+      .leftJoinAndSelect('host.profile', 'profile')
       .where('s.status = :status', { status: LiveSessionStatus.ENDED })
       .andWhere('s.muxAssetId IS NOT NULL')
       .orderBy('s.endedAt', 'DESC')

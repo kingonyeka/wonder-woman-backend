@@ -16,7 +16,7 @@ import {
 
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { CurrentUser, Roles } from '../auth/decorators/auth.decorators';
+import { CurrentUser, Public, Roles } from '../auth/decorators/auth.decorators';
 import { User, UserRole } from '../users/entities/user.entity';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 
@@ -46,6 +46,7 @@ export class LiveSessionsResolver {
    *   }
    * }
    */
+  @Public()
   @Query(() => LiveSessionsPageResponse, { name: 'liveSessionsPage' })
   getLiveSessionsPage(
     @Args('upcomingInput', { defaultValue: {} }) upcomingInput: LiveSessionPaginationInput,
@@ -68,6 +69,7 @@ export class LiveSessionsResolver {
    *   }
    * }
    */
+  @Public()
   @Query(() => PaginatedLiveSessionsResponse, { name: 'allUpcomingSessions' })
   getAllUpcomingSessions(
     @Args('input', { defaultValue: {} }) input: LiveSessionPaginationInput,
@@ -77,11 +79,13 @@ export class LiveSessionsResolver {
 
   // ─── Individual Section Queries (useful for infinite scroll / load more) ───────
 
+  @Public()
   @Query(() => [LiveSession], { name: 'liveNow' })
   getLiveNow(): Promise<LiveSession[]> {
     return this.liveSessionsService.getLiveNow();
   }
 
+  @Public()
   @Query(() => PaginatedLiveSessionsResponse, { name: 'upcomingSessions' })
   getUpcoming(
     @Args('input', { defaultValue: {} }) input: LiveSessionPaginationInput,
@@ -89,6 +93,7 @@ export class LiveSessionsResolver {
     return this.liveSessionsService.getUpcoming(input);
   }
 
+  @Public()
   @Query(() => PaginatedLiveSessionsResponse, { name: 'pastRecordings' })
   getPastRecordings(
     @Args('input', { defaultValue: {} }) input: LiveSessionPaginationInput,
@@ -99,6 +104,7 @@ export class LiveSessionsResolver {
   /**
    * liveSession — single session by ID. Powers the in-session view (Image 4).
    */
+  @Public()
   @Query(() => LiveSession, { name: 'liveSession' })
   getSessionById(@Args('id') id: string): Promise<LiveSession> {
     return this.liveSessionsService.getSessionById(id);

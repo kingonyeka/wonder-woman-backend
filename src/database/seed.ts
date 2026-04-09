@@ -806,7 +806,6 @@ async function seed() {
     host: jane,
     hostId: jane.id,
     muxAssetId: 'seed_recording_asset_xyz789',
-    muxPlaybackId: 'DS00Spx1CV902MCtPj5WknGlR102V5HFkDe',
     thumbnailUrl: 'https://images.unsplash.com/photo-1553783641-0cc6872085bf?w=1280&h=720&fit=crop',
   }));
 

@@ -40,6 +40,10 @@ export class Post {
   @Column()
   authorId!: string;
 
+  @Field({ nullable: true })
+  @Column({ nullable: true, type: 'varchar' })
+  courseId?: string;
+
   @Field(() => User)
   @ManyToOne(() => User, { eager: true, onDelete: 'CASCADE' })
   @JoinColumn()

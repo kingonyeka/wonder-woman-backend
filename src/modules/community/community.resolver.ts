@@ -27,8 +27,9 @@ export class CommunityResolver {
   getFeed(
     @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
     @Args('limit', { type: () => Int, defaultValue: 20 }) limit: number,
+    @Args('courseId', { type: () => String, nullable: true }) courseId?: string,
   ): Promise<PaginatedPostsResponse> {
-    return this.communityService.getFeed(page, limit);
+    return this.communityService.getFeed(page, limit, courseId);
   }
 
   @Query(() => Post, { name: 'post' })

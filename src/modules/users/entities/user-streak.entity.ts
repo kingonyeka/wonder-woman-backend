@@ -32,7 +32,7 @@ export class UserStreak {
   longestStreak!: number;
 
   @Field({ nullable: true })
-  @Column({ type: 'date', nullable: true })
+  @Column({ type: 'timestamptz', nullable: true })
   lastLoginDate?: Date;
 
   @Field()

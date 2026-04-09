@@ -230,6 +230,7 @@ input CreateLiveSessionInput {
 
 input CreatePostInput {
   body: String!
+  courseId: String
 }
 
 input CreateSectionInput {
@@ -665,6 +666,7 @@ type Post {
   body: String!
   commentCount: Int!
   comments: [PostComment!]
+  courseId: String
   createdAt: DateTime!
   id: ID!
   likeCount: Int!
@@ -709,7 +711,7 @@ type Query {
   categories: [CourseCategory!]!
   chatHistory(limit: Int! = 50, page: Int! = 1, sessionId: String!): PaginatedChatMessages!
   comments(limit: Int! = 20, page: Int! = 1, postId: String!): PaginatedCommentsResponse!
-  communityFeed(limit: Int! = 20, page: Int! = 1): PaginatedPostsResponse!
+  communityFeed(courseId: String, limit: Int! = 20, page: Int! = 1): PaginatedPostsResponse!
   course(slug: String!): Course!
   courseResources(courseId: String!): [CourseResource!]!
   courseReviews(courseId: String!): [CourseReview!]!

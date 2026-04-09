@@ -44,9 +44,11 @@ export class CommunityService {
 
   // ─── Feed ─────────────────────────────────────────────────────────────────────
 
-  async getFeed(page: number, limit: number): Promise<PaginatedPostsResponse> {
+  async getFeed(page: number, limit: number, courseId?: string): Promise<PaginatedPostsResponse> {
     const skip = (page - 1) * limit;
+    const where = courseId ? { courseId } : {};
     const [posts, total] = await this.postRepo.findAndCount({
+      where,
       order: { createdAt: 'DESC' },
       skip,
       take: limit,
@@ -70,7 +72,12 @@ export class CommunityService {
 
   async createPost(input: CreatePostInput, author: User): Promise<Post> {
     const post = await this.postRepo.save(
-      this.postRepo.create({ body: input.body, author, authorId: author.id }),
+      this.postRepo.create({
+        body: input.body,
+        author,
+        authorId: author.id,
+        courseId: input.courseId,
+      }),
     );
 
     // Parse and notify @mentioned users

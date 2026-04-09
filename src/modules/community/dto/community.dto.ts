@@ -10,6 +10,11 @@ export class CreatePostInput {
   @IsNotEmpty()
   @MaxLength(2000)
   body!: string;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsString()
+  courseId?: string;
 }
 
 @InputType()
