@@ -7,6 +7,7 @@ import { Post } from './entities/post.entity';
 import { PostLike } from './entities/post-like.entity';
 import { PostComment } from './entities/post-comment.entity';
 import { Follow } from './entities/follow.entity';
+import { SavedPost } from './entities/saved-post.entity';
 
 import { CommunityService } from './community.service';
 import { CommunityResolver } from './community.resolver';
@@ -18,7 +19,7 @@ import { NotificationSettingsModule } from '../notifications/notification.settin
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Post, PostLike, PostComment, Follow]),
+    TypeOrmModule.forFeature([Post, PostLike, PostComment, Follow, SavedPost]),
     MulterModule.register({ storage: memoryStorage() }),
     AuthModule,
     CloudinaryModule,

@@ -150,4 +150,39 @@ export class CommunityResolver {
   ): Promise<boolean> {
     return this.communityService.isFollowing(creatorId, user.id);
   }
+
+  // ─── Saved Posts ──────────────────────────────────────────────────────────────
+
+  @Mutation(() => MessageResponse)
+  savePost(
+    @Args('postId') postId: string,
+    @CurrentUser() user: User,
+  ): Promise<MessageResponse> {
+    return this.communityService.savePost(postId, user.id);
+  }
+
+  @Mutation(() => MessageResponse)
+  unsavePost(
+    @Args('postId') postId: string,
+    @CurrentUser() user: User,
+  ): Promise<MessageResponse> {
+    return this.communityService.unsavePost(postId, user.id);
+  }
+
+  @Query(() => Boolean, { name: 'isPostSaved' })
+  isPostSaved(
+    @Args('postId') postId: string,
+    @CurrentUser() user: User,
+  ): Promise<boolean> {
+    return this.communityService.isPostSaved(postId, user.id);
+  }
+
+  @Query(() => PaginatedPostsResponse, { name: 'savedPosts' })
+  getSavedPosts(
+    @CurrentUser() user: User,
+    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
+    @Args('limit', { type: () => Int, defaultValue: 20 }) limit: number,
+  ): Promise<PaginatedPostsResponse> {
+    return this.communityService.getSavedPosts(user.id, page, limit);
+  }
 }

@@ -327,6 +327,13 @@ type LastActiveCourseResponse {
   progressPercent: Int!
 }
 
+type LearnerStatsResponse {
+  certificatesEarned: Int!
+  coursesCompleted: Int!
+  coursesOngoing: Int!
+  hoursLearned: Float!
+}
+
 type LectureProgress {
   completedAt: DateTime!
   id: ID!
@@ -478,6 +485,7 @@ type Mutation {
 
   """Reset password using token from email"""
   resetPassword(input: ResetPasswordInput!): MessageResponse!
+  savePost(postId: String!): MessageResponse!
   setLectureVideo(durationSeconds: Int!, lectureId: String!, muxAssetId: String!, muxPlaybackId: String!): CourseLecture!
   submitReview(comment: String, courseId: String!, rating: Int!): CourseReview!
   submitTicket(input: SubmitTicketInput!): SupportTicket!
@@ -487,6 +495,7 @@ type Mutation {
   """Creator: unpublish a course back to draft"""
   unpublishCourse(courseId: String!): Course!
   unregisterFromSession(sessionId: String!): MessageResponse!
+  unsavePost(postId: String!): MessageResponse!
 
   """Creator: update course details"""
   updateCourse(input: UpdateCourseInput!): Course!
@@ -718,8 +727,10 @@ type Query {
   isEnrolled(courseId: String!): Boolean!
   isFollowing(creatorId: String!): Boolean!
   isPostLiked(postId: String!): Boolean!
+  isPostSaved(postId: String!): Boolean!
   isRegistered(sessionId: String!): Boolean!
   lastActiveCourse: LastActiveCourseResponse
+  learnerStats: LearnerStatsResponse!
   lectureProgress(courseId: String!): [LectureProgress!]!
   liveNow: [LiveSession!]!
   liveSession(id: String!): LiveSession!
@@ -740,6 +751,7 @@ type Query {
   post(postId: String!): Post!
   recentEnrollments(limit: Int! = 10): [CourseEnrollment!]!
   relatedCourses(courseId: String!, limit: Int! = 3): [Course!]!
+  savedPosts(limit: Int! = 20, page: Int! = 1): PaginatedPostsResponse!
   searchFaqs(query: String!): [Faq!]!
   streamKey(sessionId: String!): StreamKeyResponse!
   topCourses(limit: Int! = 5): [Course!]!

@@ -62,6 +62,9 @@ import { Post } from '../modules/community/entities/post.entity';
 import { PostComment } from '../modules/community/entities/post-comment.entity';
 import { PostLike } from '../modules/community/entities/post-like.entity';
 import { Follow } from '../modules/community/entities/follow.entity';
+import { SavedPost } from '../modules/community/entities/saved-post.entity';
+
+import { ChatMessage, ChatMessageType } from '../modules/chat/entities/chat-message.entity';
 
 import { Faq } from '../modules/help-center/entities/faq.entity';
 import { FaqCategory } from '../modules/help-center/entities/faq-category.entity';
@@ -82,7 +85,8 @@ const AppDataSource = new DataSource({
     CourseReview, CourseResource, LectureProgress,
     Order, OrderItem, PromoCode,
     LiveSession, LiveSessionAttendee, LiveSessionResource,
-    Post, PostComment, PostLike, Follow,
+    Post, PostComment, PostLike, Follow, SavedPost,
+    ChatMessage,
     Faq, FaqCategory, SupportTicket, HelpVideo,
   ],
 });
@@ -141,6 +145,8 @@ async function seed() {
   const commentRepo         = AppDataSource.getRepository(PostComment);
   const likeRepo            = AppDataSource.getRepository(PostLike);
   const followRepo          = AppDataSource.getRepository(Follow);
+  const savedPostRepo       = AppDataSource.getRepository(SavedPost);
+  const chatMessageRepo     = AppDataSource.getRepository(ChatMessage);
   const faqCatRepo          = AppDataSource.getRepository(FaqCategory);
   const faqRepo             = AppDataSource.getRepository(Faq);
   const ticketRepo          = AppDataSource.getRepository(SupportTicket);
@@ -249,7 +255,22 @@ async function seed() {
     description: 'Post-production, color grading, and effects',
   }));
 
-  log('Categories: Videography, Branding & Marketing, Video Editing');
+  const catBusiness = await categoryRepo.save(categoryRepo.create({
+    name: 'Business & Finance',
+    description: 'Entrepreneurship, financial literacy, and growth strategies',
+  }));
+
+  const catPersonalDev = await categoryRepo.save(categoryRepo.create({
+    name: 'Personal Development',
+    description: 'Mindset, productivity, and life skills',
+  }));
+
+  const catSocialMedia = await categoryRepo.save(categoryRepo.create({
+    name: 'Social Media',
+    description: 'Growth strategies, content creation, and audience building',
+  }));
+
+  log('Categories: Videography, Branding & Marketing, Video Editing, Business & Finance, Personal Development, Social Media');
 
   // ─────────────────────────────────────────────────────────────────────────
   section('Courses');
@@ -325,10 +346,71 @@ async function seed() {
     'https://images.unsplash.com/photo-1553729459-efe14ef6055d?w=1280&h=720&fit=crop',
   );
 
+  // Additional courses — 6 more across new categories
+  const course5 = await createCourse(
+    jane,
+    'Video Editing Foundations',
+    'Learn to edit like a pro using the most popular editing tools. Covers cutting, transitions, colour correction, audio mixing, and export settings for YouTube, Instagram, and TikTok.',
+    29.99, 59.99,
+    catEditing,
+    'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?w=1280&h=720&fit=crop',
+  );
+
+  const course6 = await createCourse(
+    mike,
+    'Content Creator Business Blueprint',
+    'Everything you need to treat your content creation as a real business. From setting up a company to pricing your services, tax basics, contracts, and scaling beyond solo work.',
+    44.99, undefined,
+    catBusiness,
+    'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=1280&h=720&fit=crop',
+  );
+
+  const course7 = await createCourse(
+    jane,
+    'Colour Grading for Creators',
+    'Master colour grading to give your videos a cinematic look. Hands-on LUTs, scopes, skin tone matching, and how to build a consistent visual style that defines your brand.',
+    39.99, 69.99,
+    catEditing,
+    'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1280&h=720&fit=crop',
+  );
+
+  const course8 = await createCourse(
+    mike,
+    'Growing Your Audience on Instagram',
+    'A data-backed growth system for Instagram. Covers Reels strategy, carousel storytelling, hashtag research, posting cadence, collaboration tactics, and converting followers to buyers.',
+    0, undefined,
+    catSocialMedia,
+    'https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=1280&h=720&fit=crop',
+  );
+
+  const course9 = await createCourse(
+    jane,
+    'Creator Mindset & Consistency',
+    'The psychological side of content creation — overcoming comparison, building creative routines, managing burnout, and staying consistent when motivation fades.',
+    19.99, undefined,
+    catPersonalDev,
+    'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1280&h=720&fit=crop',
+  );
+
+  const course10 = await createCourse(
+    mike,
+    'YouTube Growth Masterclass',
+    'A complete A–Z roadmap for growing a profitable YouTube channel. Covers niche selection, SEO, scripting, thumbnail design, analytics, monetisation, and building a loyal community.',
+    54.99, 89.99,
+    catSocialMedia,
+    'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?w=1280&h=720&fit=crop',
+  );
+
   log(`Course (free): "${course1.title}"`);
   log(`Course (paid): "${course2.title}"`);
   log(`Course (paid): "${course3.title}"`);
   log(`Course (free): "${course4.title}"`);
+  log(`Course (paid): "${course5.title}"`);
+  log(`Course (paid): "${course6.title}"`);
+  log(`Course (paid): "${course7.title}"`);
+  log(`Course (free): "${course8.title}"`);
+  log(`Course (paid): "${course9.title}"`);
+  log(`Course (paid): "${course10.title}"`);
 
   // ─────────────────────────────────────────────────────────────────────────
   section('Sections & Lectures');
@@ -349,7 +431,7 @@ async function seed() {
     lectureRepo.save(lectureRepo.create({
       title, order, durationSeconds, isPreview, type, content,
       section, sectionId: section.id,
-      muxPlaybackId: type === LectureType.VIDEO ? `seed_playback_${Math.random().toString(36).slice(2, 10)}` : undefined,
+      muxPlaybackId: type === LectureType.VIDEO ? 'DS00Spx1CV902MCtPj5WknGlR102V5HFkDe' : undefined,
     }));
 
   // Course 1 — Lighting 101 (3 sections)
@@ -463,10 +545,9 @@ async function seed() {
   await enroll(bob, course4, false);
   await enroll(chioma, course4, false);
 
-  // Paid enrollments
-  await enroll(alice, course2, true);
+  // Paid enrollments — alice is intentionally NOT enrolled in course2 or course3
+  // so she can test the add-to-cart, checkout, and payment flows end-to-end.
   await enroll(bob, course2, true);
-  await enroll(alice, course3, true);
   await enroll(chioma, course3, true);
   await enroll(david, course3, true);
 
@@ -494,14 +575,7 @@ async function seed() {
     }));
   }
 
-  // Alice has completed first 2 lectures of course2
-  for (const lecture of [c2l1, c2l2]) {
-    await progressRepo.save(progressRepo.create({
-      userId: alice.id,
-      lectureId: lecture.id,
-      courseId: course2.id,
-    }));
-  }
+  // Alice is not enrolled in course2 — no progress recorded.
 
   // Issue certificate for alice on course1 (she completed all lectures)
   const aliceCourse1Enrollment = await enrollmentRepo.findOne({
@@ -523,9 +597,7 @@ async function seed() {
     { user: bob, course: course1, rating: 4, comment: 'Really clear explanations. Would have liked more content on ring lights specifically.' },
     { user: chioma, course: course1, rating: 5, comment: "Jane explains things in a way that actually sticks. I've already applied this to my last shoot." },
     { user: david, course: course1, rating: 4, comment: 'Great intro course. Looking forward to the advanced version.' },
-    { user: alice, course: course2, rating: 5, comment: 'The camera movement module is exceptional. Totally different level of content.' },
-    { user: bob, course: course2, rating: 5, comment: 'Worth every penny. Professional quality instruction throughout.' },
-    { user: alice, course: course3, rating: 4, comment: 'Mike is a great teacher. The brand positioning framework is something I will use forever.' },
+    { user: bob, course: course2, rating: 5, comment: 'Worth every penny. Professional quality instruction throughout. The camera movement module is exceptional.' },
     { user: chioma, course: course3, rating: 5, comment: 'As someone building a brand from scratch this was exactly what I needed.' },
     { user: david, course: course3, rating: 4, comment: "Practical and actionable. Not the usual vague 'find your why' stuff." },
   ];
@@ -657,7 +729,7 @@ async function seed() {
     startedAt: new Date(Date.now() - 25 * 60 * 1000),
     host: jane,
     hostId: jane.id,
-    muxPlaybackId: 'seed_live_playback_abc123',
+    muxPlaybackId: 'DS00Spx1CV902MCtPj5WknGlR102V5HFkDe',
     muxLiveStreamId: 'seed_live_stream_abc123',
     muxStreamKey: 'seed_stream_key_abc123',
     viewerCount: 47,
@@ -684,6 +756,46 @@ async function seed() {
     thumbnailUrl: 'https://images.unsplash.com/photo-1591115765373-5207764f72e7?w=1280&h=720&fit=crop',
   }));
 
+  const sessionUpcoming3 = await sessionRepo.save(sessionRepo.create({
+    title: 'Audio Mixing for Creators — Hands-on',
+    description: 'A practical walkthrough of dialogue, music, and ambience mixing for short-form video. Bring your own clip and we\'ll mix it live.',
+    status: LiveSessionStatus.SCHEDULED,
+    scheduledAt: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000 + 4 * 60 * 60 * 1000),
+    host: jane,
+    hostId: jane.id,
+    thumbnailUrl: 'https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?w=1280&h=720&fit=crop',
+  }));
+
+  const sessionUpcoming4 = await sessionRepo.save(sessionRepo.create({
+    title: 'Building a Personal Brand on Instagram in 2026',
+    description: 'Mike breaks down what is actually working on Instagram right now — content pillars, posting cadence, and the metrics that matter.',
+    status: LiveSessionStatus.SCHEDULED,
+    scheduledAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+    host: mike,
+    hostId: mike.id,
+    thumbnailUrl: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=1280&h=720&fit=crop',
+  }));
+
+  const sessionUpcoming5 = await sessionRepo.save(sessionRepo.create({
+    title: 'Q&A — Equipment on a Budget',
+    description: 'Open Q&A session focused on building a creator setup for under $500. Bring your questions about cameras, lights, mics, and editing software.',
+    status: LiveSessionStatus.SCHEDULED,
+    scheduledAt: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+    host: jane,
+    hostId: jane.id,
+    thumbnailUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=1280&h=720&fit=crop',
+  }));
+
+  const sessionUpcoming6 = await sessionRepo.save(sessionRepo.create({
+    title: 'Storytelling Workshop — Hooks That Actually Work',
+    description: 'Why most video hooks fail, and a repeatable framework for writing ones that stop the scroll. Live examples and rewrites.',
+    status: LiveSessionStatus.SCHEDULED,
+    scheduledAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+    host: mike,
+    hostId: mike.id,
+    thumbnailUrl: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=1280&h=720&fit=crop',
+  }));
+
   const sessionEnded = await sessionRepo.save(sessionRepo.create({
     title: 'Intro to Camera Settings — Beginner Workshop',
     description: 'A recorded beginner workshop covering ISO, shutter speed, aperture, and white balance.',
@@ -694,11 +806,11 @@ async function seed() {
     host: jane,
     hostId: jane.id,
     muxAssetId: 'seed_recording_asset_xyz789',
-    muxPlaybackId: 'seed_recording_playback_xyz789',
+    muxPlaybackId: 'DS00Spx1CV902MCtPj5WknGlR102V5HFkDe',
     thumbnailUrl: 'https://images.unsplash.com/photo-1553783641-0cc6872085bf?w=1280&h=720&fit=crop',
   }));
 
-  log('Live sessions: 1 live, 2 upcoming, 1 ended (with recording)');
+  log('Live sessions: 1 live, 6 upcoming, 1 ended (with recording)');
 
   // Session resources
   await sessionResourceRepo.save([
@@ -735,7 +847,50 @@ async function seed() {
     }));
   }
 
+  // Register Alice on a few of the new upcoming sessions so "My registrations" is populated
+  for (const session of [sessionUpcoming3, sessionUpcoming4, sessionUpcoming5]) {
+    for (const user of [alice, bob]) {
+      await attendeeRepo.save(attendeeRepo.create({
+        session,
+        sessionId: session.id,
+        user, userId: user.id,
+      }));
+    }
+  }
+
   log('Session resources and registrations added');
+
+  // Seed live chat messages for the currently-live session so the chat panel
+  // isn't empty when the demo opens.
+  const chatSeed: { user: User; body: string; type: ChatMessageType; minutesAgo: number }[] = [
+    { user: bob,    body: 'Hey everyone 👋 just joined', type: ChatMessageType.TEXT,     minutesAgo: 22 },
+    { user: chioma, body: 'Audio is crystal clear today', type: ChatMessageType.TEXT,    minutesAgo: 21 },
+    { user: david,  body: '🔥', type: ChatMessageType.REACTION,                          minutesAgo: 20 },
+    { user: jane,   body: 'Welcome in! We\'ll start with the 3-light setup in a moment', type: ChatMessageType.TEXT, minutesAgo: 19 },
+    { user: emeka,  body: 'Quick question — does this work for vertical video too?', type: ChatMessageType.TEXT, minutesAgo: 17 },
+    { user: jane,   body: 'Yes, same principles. We\'ll cover that toward the end', type: ChatMessageType.TEXT, minutesAgo: 16 },
+    { user: alice,  body: 'This is exactly what I needed', type: ChatMessageType.TEXT,   minutesAgo: 14 },
+    { user: bob,    body: '❤️', type: ChatMessageType.REACTION,                          minutesAgo: 13 },
+    { user: chioma, body: 'Can you show the key light angle one more time?', type: ChatMessageType.TEXT, minutesAgo: 11 },
+    { user: jane,   body: 'Of course — moving the rig back into frame now', type: ChatMessageType.TEXT, minutesAgo: 10 },
+    { user: david,  body: '👏', type: ChatMessageType.REACTION,                          minutesAgo: 8 },
+    { user: emeka,  body: 'The shadow on the wall is so much softer now, wow', type: ChatMessageType.TEXT, minutesAgo: 6 },
+    { user: alice,  body: 'Saving this whole session 😍', type: ChatMessageType.TEXT,    minutesAgo: 4 },
+    { user: bob,    body: '💯', type: ChatMessageType.REACTION,                          minutesAgo: 2 },
+  ];
+
+  for (const m of chatSeed) {
+    await chatMessageRepo.save(chatMessageRepo.create({
+      sessionId: sessionLive.id,
+      userId: m.user.id,
+      user: m.user,
+      body: m.body,
+      type: m.type,
+      createdAt: new Date(Date.now() - m.minutesAgo * 60 * 1000),
+    }));
+  }
+
+  log('Live chat messages seeded for the active live session');
 
   // ─────────────────────────────────────────────────────────────────────────
   section('Community');
@@ -826,6 +981,28 @@ async function seed() {
 
   log('10 posts, likes, comments, and follows seeded');
 
+  // Saved posts — Alice has saved a few posts so the sidebar isn't empty
+  const aliceSavedIndices = [0, 1, 4, 6, 8];
+  for (const idx of aliceSavedIndices) {
+    await savedPostRepo.save(savedPostRepo.create({
+      userId: alice.id,
+      postId: posts[idx].id,
+    }));
+  }
+
+  // A few saves for other users so counts look realistic
+  for (const [user, idx] of [
+    [bob, 0], [chioma, 0], [david, 1], [emeka, 1],
+    [bob, 4], [emeka, 6], [chioma, 8], [david, 8],
+  ] as [User, number][]) {
+    await savedPostRepo.save(savedPostRepo.create({
+      userId: user.id,
+      postId: posts[idx].id,
+    }));
+  }
+
+  log('Saved posts seeded (Alice has 5 saved)');
+
   // ─────────────────────────────────────────────────────────────────────────
   section('Notifications');
   // ─────────────────────────────────────────────────────────────────────────
@@ -864,8 +1041,32 @@ async function seed() {
       userId: alice.id,
       type: NotificationType.SESSION_START,
       title: "We're live!",
-      body: '"Lighting Q&A" is now live. Join now.',
-      isRead: true,
+      body: '"Lighting Q&A — Lighting for Small Spaces" is now live. Join now.',
+      isRead: false,
+      metadata: { sessionId: sessionLive.id },
+    }),
+    notifRepo.create({
+      userId: alice.id,
+      type: NotificationType.COMMUNITY_MENTION,
+      title: 'Mike mentioned you',
+      body: 'Mike Obi replied to your comment on a post.',
+      isRead: false,
+    }),
+    notifRepo.create({
+      userId: alice.id,
+      type: NotificationType.SESSION_START,
+      title: 'Reminder — session tomorrow',
+      body: '"Audio Mixing for Creators" starts in less than 24 hours. Don\'t miss it.',
+      isRead: false,
+      metadata: { sessionId: sessionUpcoming3.id },
+    }),
+    notifRepo.create({
+      userId: alice.id,
+      type: NotificationType.ENROLLMENT,
+      title: 'New course recommendation',
+      body: '"Advanced Cinematography" matches what you\'ve been learning. Check it out.',
+      isRead: false,
+      metadata: { courseId: course2.id },
     }),
     notifRepo.create({
       userId: chioma.id,
@@ -974,7 +1175,7 @@ async function seed() {
     helpVideoRepo.create({
       title: 'Getting started on Wonder Woman School',
       description: 'A quick tour of the platform — finding courses, enrolling, and watching your first lecture.',
-      muxPlaybackId: 'seed_help_video_001',
+      muxPlaybackId: 'DS00Spx1CV902MCtPj5WknGlR102V5HFkDe',
       durationSeconds: 180,
       category: 'onboarding',
       sortOrder: 1,
@@ -982,7 +1183,7 @@ async function seed() {
     helpVideoRepo.create({
       title: 'How to create and publish your first course',
       description: 'A walkthrough for new creators — creating sections, uploading videos, setting a price, and going live.',
-      muxPlaybackId: 'seed_help_video_002',
+      muxPlaybackId: 'DS00Spx1CV902MCtPj5WknGlR102V5HFkDe',
       durationSeconds: 420,
       category: 'creators',
       sortOrder: 1,
@@ -990,7 +1191,7 @@ async function seed() {
     helpVideoRepo.create({
       title: 'Setting up your first live session',
       description: 'How to schedule a session, get your stream key, go live with OBS, and share resources with attendees.',
-      muxPlaybackId: 'seed_help_video_003',
+      muxPlaybackId: 'DS00Spx1CV902MCtPj5WknGlR102V5HFkDe',
       durationSeconds: 360,
       category: 'creators',
       sortOrder: 2,

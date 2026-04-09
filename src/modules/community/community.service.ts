@@ -8,6 +8,7 @@ import { Post } from './entities/post.entity';
 import { PostLike } from './entities/post-like.entity';
 import { PostComment } from './entities/post-comment.entity';
 import { Follow } from './entities/follow.entity';
+import { SavedPost } from './entities/saved-post.entity';
 import {
   CreatePostInput, EditPostInput, AddCommentInput,
   PaginatedPostsResponse, PaginatedCommentsResponse,
@@ -33,6 +34,9 @@ export class CommunityService {
 
     @InjectRepository(Follow)
     private followRepo: Repository<Follow>,
+
+    @InjectRepository(SavedPost)
+    private savedPostRepo: Repository<SavedPost>,
 
     private cloudinaryService: CloudinaryService,
     private notificationService: NotificationService,
@@ -233,6 +237,52 @@ export class CommunityService {
   async isFollowing(followingId: string, followerId: string): Promise<boolean> {
     const f = await this.followRepo.findOne({ where: { followerId, followingId } });
     return !!f;
+  }
+
+  // ─── Saved Posts ──────────────────────────────────────────────────────────────
+
+  async savePost(postId: string, userId: string): Promise<MessageResponse> {
+    const post = await this.postRepo.findOne({ where: { id: postId } });
+    if (!post) throw new NotFoundException('Post not found');
+
+    const existing = await this.savedPostRepo.findOne({ where: { postId, userId } });
+    if (existing) throw new ConflictException('Already saved');
+
+    await this.savedPostRepo.save(this.savedPostRepo.create({ postId, userId }));
+    return { success: true, message: 'Post saved' };
+  }
+
+  async unsavePost(postId: string, userId: string): Promise<MessageResponse> {
+    const saved = await this.savedPostRepo.findOne({ where: { postId, userId } });
+    if (!saved) throw new NotFoundException('Saved post not found');
+
+    await this.savedPostRepo.remove(saved);
+    return { success: true, message: 'Post unsaved' };
+  }
+
+  async isPostSaved(postId: string, userId: string): Promise<boolean> {
+    const saved = await this.savedPostRepo.findOne({ where: { postId, userId } });
+    return !!saved;
+  }
+
+  async getSavedPosts(userId: string, page: number, limit: number): Promise<PaginatedPostsResponse> {
+    const skip = (page - 1) * limit;
+    const [savedRows, total] = await this.savedPostRepo.findAndCount({
+      where: { userId },
+      order: { createdAt: 'DESC' },
+      skip,
+      take: limit,
+    });
+
+    const posts = savedRows.map((s) => s.post);
+
+    return {
+      posts,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+      hasNextPage: page < Math.ceil(total / limit),
+    };
   }
 
   // ─── @mention parsing ─────────────────────────────────────────────────────────
