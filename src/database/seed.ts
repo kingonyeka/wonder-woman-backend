@@ -509,10 +509,10 @@ async function seed() {
   // ─────────────────────────────────────────────────────────────────────────
 
   await resourceRepo.save([
-    resourceRepo.create({ courseId: course1.id, title: 'Lighting Setup Reference Sheet', url: 'https://example.com/resources/lighting-ref.pdf', fileType: 'pdf', fileSize: 524288 }),
-    resourceRepo.create({ courseId: course1.id, title: 'Equipment Checklist', url: 'https://example.com/resources/equipment-list.pdf', fileType: 'pdf', fileSize: 204800 }),
-    resourceRepo.create({ courseId: course2.id, title: 'Shot List Template', url: 'https://example.com/resources/shot-list.pdf', fileType: 'pdf', fileSize: 311296 }),
-    resourceRepo.create({ courseId: course3.id, title: 'Brand Strategy Workbook', url: 'https://example.com/resources/brand-workbook.pdf', fileType: 'pdf', fileSize: 1048576 }),
+    resourceRepo.create({ courseId: course1.id, title: 'Lighting Setup Reference Sheet', url: 'https://www.w3.org/WAI/WCAG21/Techniques/pdf/pdf-techniques.pdf', fileType: 'pdf', fileSize: 524288 }),
+    resourceRepo.create({ courseId: course1.id, title: 'Equipment Checklist', url: 'https://www.africau.edu/images/default/sample.pdf', fileType: 'pdf', fileSize: 204800 }),
+    resourceRepo.create({ courseId: course2.id, title: 'Shot List Template', url: 'https://www.africau.edu/images/default/sample.pdf', fileType: 'pdf', fileSize: 311296 }),
+    resourceRepo.create({ courseId: course3.id, title: 'Brand Strategy Workbook', url: 'https://www.w3.org/WAI/WCAG21/Techniques/pdf/pdf-techniques.pdf', fileType: 'pdf', fileSize: 1048576 }),
   ]);
 
   await courseRepo.update(course1.id, { downloadableResources: 2 });
@@ -822,7 +822,7 @@ async function seed() {
     }),
     sessionResourceRepo.create({
       title: 'Lighting Cheat Sheet',
-      url: 'https://example.com/resources/lighting-cheatsheet.pdf',
+      url: 'https://www.africau.edu/images/default/sample.pdf',
       type: ResourceType.FILE,
       session: sessionLive,
       sessionId: sessionLive.id,
