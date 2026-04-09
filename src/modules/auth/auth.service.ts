@@ -147,7 +147,7 @@ export class AuthService {
       .send(user.email, user.profile?.firstName || '')
       .catch(() => null);
 
-    const loginPath = user.role === UserRole.CREATOR ? '/creator-login' : '/creator-login';
+    const loginPath = user.role === UserRole.CREATOR ? '/creator-login' : '/login';
     return {
       redirectUrl: `${this.config.get('FRONTEND_URL')}${loginPath}?verified=true`,
     };
