@@ -29,7 +29,7 @@ registerEnumType(OrderStatus, { name: 'OrderStatus' });
 
 export enum PaymentMethod {
   CREDIT_CARD = 'credit_card',
-  PAYPAL      = 'paypal',
+  MOLLIE      = 'mollie',
 }
 
 registerEnumType(PaymentMethod, { name: 'PaymentMethod' });
