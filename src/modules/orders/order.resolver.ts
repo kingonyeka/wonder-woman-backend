@@ -38,7 +38,7 @@ class CheckoutResult {
   orderId!: string;
 
   @Field({ nullable: true })
-  paypalApprovalUrl?: string;
+  checkoutUrl?: string;
 }
 
 @Resolver()
@@ -122,14 +122,14 @@ export class OrdersResolver {
   // ─── Checkout ─────────────────────────────────────────────────────────────────
 
   /**
-   * initiateCheckout — "Make payment" / "Connect to PayPal" (Images 3, 4, 5).
+   * initiateCheckout — creates a Mollie payment and returns the hosted checkout URL.
    *
    * mutation {
    *   initiateCheckout(input: {
    *     firstName: "John" lastName: "Doe" country: "US" zipCode: "110097"
-   *     paymentMethod: PAYPAL promoCode: "WONDER10"
+   *     paymentMethod: MOLLIE promoCode: "WONDER10"
    *   }) {
-   *     orderId paypalApprovalUrl
+   *     orderId checkoutUrl
    *   }
    * }
    */
@@ -142,15 +142,15 @@ export class OrdersResolver {
   }
 
   /**
-   * confirmPayPalPayment — called after PayPal redirects back.
-   * Captures payment, grants course access, sends receipt email (Image 2).
+   * confirmMolliePayment — called after Mollie redirects back to /payment-success.
+   * Fetches the payment status from Mollie by the stored paymentReference,
+   * completes the order if paid, and grants course access.
    */
   @Mutation(() => Order)
-  confirmPayPalPayment(
+  confirmMolliePayment(
     @Args('orderId') orderId: string,
-    @Args('paypalOrderId') paypalOrderId: string,
   ): Promise<Order> {
-    return this.ordersService.confirmPayPalPayment(orderId, paypalOrderId);
+    return this.ordersService.confirmMolliePayment(orderId);
   }
 
   /**

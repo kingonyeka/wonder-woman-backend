@@ -147,55 +147,45 @@ export class WebhooksController {
     }
   }
 
-  // ─── PayPal Webhook ──────────────────────────────────────────────────────────
-  // POST /webhooks/paypal
-  // Handles: PAYMENT.CAPTURE.COMPLETED
+  // ─── Mollie Webhook ──────────────────────────────────────────────────────────
+  // POST /webhooks/mollie
+  // Mollie sends the payment ID in the request body as `id`. We fetch the
+  // payment from Mollie, look up the order by paymentReference, and complete
+  // it if the payment is in `paid` status.
 
-  @Post('paypal')
+  @Post('mollie')
   @HttpCode(HttpStatus.OK)
-  async handlePayPalWebhook(
-    @Headers('paypal-transmission-id') transmissionId: string,
-    @Headers('paypal-transmission-time') transmissionTime: string,
-    @Headers('paypal-cert-url') certUrl: string,
-    @Headers('paypal-auth-algo') authAlgo: string,
-    @Headers('paypal-transmission-sig') transmissionSig: string,
-    @Body() body: any,
-  ) {
-    const eventType: string = body?.event_type;
-    this.logger.log(`PayPal webhook received: ${eventType}`);
+  async handleMollieWebhook(@Body() body: { id?: string }) {
+    const paymentId = body?.id;
+    this.logger.log(`Mollie webhook received for payment: ${paymentId}`);
 
-    if (eventType === 'PAYMENT.CAPTURE.COMPLETED') {
-      await this.handlePayPalCaptureCompleted(body);
-    } else {
-      this.logger.debug(`Unhandled PayPal event: ${eventType}`);
+    if (!paymentId) {
+      this.logger.warn('Mollie webhook missing payment id');
+      return { received: true };
     }
 
-    return { received: true };
-  }
-
-  private async handlePayPalCaptureCompleted(body: any): Promise<void> {
-    // The PayPal order ID is in the resource's supplementary_data or custom_id
-    const paypalOrderId: string =
-      body?.resource?.supplementary_data?.related_ids?.order_id ??
-      body?.resource?.custom_id;
-
-    if (!paypalOrderId) {
-      this.logger.warn('PayPal capture completed — could not extract order ID');
-      return;
-    }
-
-    // Find our internal order by paypalOrderId stored in paymentReference
+    // Find the order by the stored Mollie payment id. confirmMolliePayment
+    // fetches the live payment status from Mollie and handles paid / failed
+    // / canceled / expired states (including idempotency for replays).
     const order = await this.orderRepo.findOne({
-      where: { paymentReference: paypalOrderId, status: OrderStatus.PENDING },
-      relations: ['user', 'user.profile', 'items', 'items.course', 'items.course.instructor', 'items.course.instructor.profile'],
+      where: { paymentReference: paymentId },
     });
 
     if (!order) {
-      this.logger.warn(`No pending order found for PayPal order: ${paypalOrderId}`);
-      return;
+      this.logger.warn(`No order found for Mollie payment: ${paymentId}`);
+      return { received: true };
     }
 
-    await this.ordersService.completeOrderById(order.id);
-    this.logger.log(`Order ${order.orderNumber} completed via PayPal webhook`);
+    try {
+      await this.ordersService.confirmMolliePayment(order.id);
+      this.logger.log(`Order ${order.orderNumber} processed via Mollie webhook`);
+    } catch (err) {
+      this.logger.error(
+        `Mollie webhook processing failed for ${order.orderNumber}`,
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+
+    return { received: true };
   }
 }
