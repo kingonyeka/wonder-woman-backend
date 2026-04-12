@@ -69,8 +69,8 @@ input CheckoutInput {
 }
 
 type CheckoutResult {
+  checkoutUrl: String
   orderId: String!
-  paypalApprovalUrl: String
 }
 
 type Course {
@@ -421,7 +421,7 @@ type Mutation {
   changePassword(input: ChangePasswordInput!): MessageResponse!
   clearCart: MessageResponse!
   confirmCreditCardPayment(orderId: String!, paymentReference: String!): Order!
-  confirmPayPalPayment(orderId: String!, paypalOrderId: String!): Order!
+  confirmMolliePayment(orderId: String!): Order!
 
   """Create an admin account — requires ADMIN_CREATION_SECRET"""
   createAdmin(input: CreateAdminInput!): MessageResponse!
@@ -658,7 +658,7 @@ input PaginationInput {
 
 enum PaymentMethod {
   CREDIT_CARD
-  PAYPAL
+  MOLLIE
 }
 
 type Post {

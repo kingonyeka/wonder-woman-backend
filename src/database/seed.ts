@@ -52,6 +52,7 @@ import { LectureProgress } from '../modules/courses/entities/lecture-progress.en
 
 import { Order, OrderStatus, PaymentMethod } from '../modules/orders/entities/order.entity';
 import { OrderItem } from '../modules/orders/entities/order.item.entity';
+import { CartItem } from '../modules/orders/entities/cart.item.entity';
 import { PromoCode, DiscountType } from '../modules/orders/entities/promo.code.entity';
 
 import { LiveSession, LiveSessionStatus } from '../modules/live-sessions/entities/live-session.entity';
@@ -83,7 +84,7 @@ const AppDataSource = new DataSource({
     User, UserProfile, UserStreak, NotificationSettings, Notification,
     CourseCategory, Course, CourseSection, CourseLecture, CourseEnrollment,
     CourseReview, CourseResource, LectureProgress,
-    Order, OrderItem, PromoCode,
+    Order, OrderItem, CartItem, PromoCode,
     LiveSession, LiveSessionAttendee, LiveSessionResource,
     Post, PostComment, PostLike, Follow, SavedPost,
     ChatMessage,
@@ -647,13 +648,13 @@ async function seed() {
       tax: parseFloat((total * 0.08).toFixed(2)),
       discount: 0,
       total: parseFloat((total * 1.08).toFixed(2)),
-      paymentMethod: PaymentMethod.PAYPAL,
+      paymentMethod: PaymentMethod.MOLLIE,
       billingFirstName: user.profile?.firstName || 'Student',
       billingLastName: user.profile?.lastName || '',
       billingCountry: 'NG',
       billingZipCode: '100001',
       status: OrderStatus.COMPLETED,
-      paymentReference: `PAYPAL-TEST-${Math.random().toString(36).slice(2, 12).toUpperCase()}`,
+      paymentReference: `tr_TEST${Math.random().toString(36).slice(2, 12)}`,
     }));
 
     for (const item of items) {
@@ -679,7 +680,7 @@ async function seed() {
 
   await createOrder(david, [{ course: course3, pricePaid: 34.99 }], 34.99);
 
-  log('Orders created (completed, PayPal)');
+  log('Orders created (completed, Mollie)');
 
   // ─────────────────────────────────────────────────────────────────────────
   section('Promo Codes');
@@ -1097,7 +1098,7 @@ async function seed() {
   await faqRepo.save([
     faqRepo.create({
       question: 'How do I enrol in a paid course?',
-      answer: 'Add the course to your cart, proceed to checkout, and complete payment via PayPal or credit card. Once payment is confirmed you will have immediate access to all course content.',
+      answer: 'Add the course to your cart, proceed to checkout, and complete payment through our secure checkout. We support cards, iDEAL, Bancontact, PayPal, Apple Pay, and Google Pay. Once payment is confirmed you will have immediate access to all course content.',
       category: catCourses,
       categoryId: catCourses.id,
       sortOrder: 1,
@@ -1125,7 +1126,7 @@ async function seed() {
     }),
     faqRepo.create({
       question: 'Which payment methods are accepted?',
-      answer: 'We currently accept PayPal and major credit/debit cards via Coinflow. All transactions are processed securely.',
+      answer: 'We accept major credit and debit cards, PayPal, iDEAL, Bancontact, Apple Pay, and Google Pay through our secure payment provider Mollie. All transactions are processed securely.',
       category: catPayments,
       categoryId: catPayments.id,
       sortOrder: 2,
@@ -1162,8 +1163,8 @@ async function seed() {
   await ticketRepo.save(ticketRepo.create({
     user: emeka,
     userId: emeka.id,
-    subject: 'PayPal payment failed but money was deducted',
-    body: 'I tried to purchase the Advanced Cinematography course. The payment went through on PayPal but I have not been enrolled in the course.',
+    subject: 'Payment failed but money was deducted',
+    body: 'I tried to purchase the Advanced Cinematography course. The payment appeared to go through but I have not been enrolled in the course.',
     status: TicketStatus.IN_REVIEW,
   }));
 

@@ -245,7 +245,7 @@ export class OrdersService {
     if (input.paymentMethod === PaymentMethod.MOLLIE) {
       const frontendUrl = this.config.get<string>('FRONTEND_URL');
       const payment = await this.mollieClient.payments.create({
-        amount: { currency: 'EUR', value: Number(summary.total).toFixed(2) },
+        amount: { currency: 'USD', value: Number(summary.total).toFixed(2) },
         description: `Order ${order.orderNumber}`,
         redirectUrl: `${frontendUrl}/payment-success?orderId=${order.id}`,
         metadata: { orderId: order.id },
