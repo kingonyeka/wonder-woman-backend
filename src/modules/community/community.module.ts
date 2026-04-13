@@ -14,7 +14,7 @@ import { CommunityResolver } from './community.resolver';
 import { CommunityController } from './community.controller';
 
 import { AuthModule } from '../auth/auth.module';
-import { CloudinaryModule } from '../../infrastructure/cloudinary/cloudinary.module';
+import { S3Module } from '../../infrastructure/s3/s3.module';
 import { NotificationSettingsModule } from '../notifications/notification.settings.module';
 
 @Module({
@@ -22,7 +22,7 @@ import { NotificationSettingsModule } from '../notifications/notification.settin
     TypeOrmModule.forFeature([Post, PostLike, PostComment, Follow, SavedPost]),
     MulterModule.register({ storage: memoryStorage() }),
     AuthModule,
-    CloudinaryModule,
+    S3Module,
     NotificationSettingsModule,
   ],
   providers: [CommunityService, CommunityResolver],

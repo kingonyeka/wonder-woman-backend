@@ -15,7 +15,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Request } from 'express';
 import { CoursesService } from './courses.service';
-import { CloudinaryService } from '../../infrastructure/cloudinary/cloudinary.service';
+import { S3Service } from '../../infrastructure/s3/s3.service';
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
 import { Course } from './entities/course.entity';
 import { CourseResource } from './entities/course-resource.entity';
@@ -33,7 +33,7 @@ import { CourseResource } from './entities/course-resource.entity';
 export class CoursesController {
   constructor(
     private readonly coursesService: CoursesService,
-    private readonly cloudinaryService: CloudinaryService,
+    private readonly s3Service: S3Service,
   ) {}
 
   /**
@@ -41,9 +41,9 @@ export class CoursesController {
    * Content-Type: multipart/form-data
    * Field name: "thumbnail"
    *
-   * Uploads to Cloudinary at wws/courses/thumbnails/
+   * Uploads to S3 at wws/courses/thumbnails/
    * Automatically resized to 1280×720 (16:9) to match card layout (Image 1).
-   * Deletes the old thumbnail from Cloudinary if one existed.
+   * Deletes the old thumbnail from S3 if one existed.
    *
    * Frontend usage:
    *   const formData = new FormData()
@@ -86,12 +86,12 @@ export class CoursesController {
 
     const course = await this.coursesService.getCourseById(courseId);
 
-    // Delete old thumbnail from Cloudinary if it exists
+    // Delete old thumbnail from S3 if it exists
     if (course.thumbnailPublicId) {
-      await this.cloudinaryService.deleteFile(course.thumbnailPublicId, 'image');
+      await this.s3Service.deleteFile(course.thumbnailPublicId, 'image');
     }
 
-    const result = await this.cloudinaryService.uploadCourseThumbnail(file);
+    const result = await this.s3Service.uploadCourseThumbnail(file);
 
     // Persist the new thumbnail on the course
     return this.coursesService.updateCourse(
@@ -110,7 +110,7 @@ export class CoursesController {
    * Content-Type: multipart/form-data
    * Field name: "promo"
    *
-   * Uploads a short promo video to Cloudinary (wws/courses/promos/).
+   * Uploads a short promo video to S3 (wws/courses/promos/).
    * This plays when users hover over a course card (Image 1 play button).
    * Max 100MB — keep promos short (30-90 seconds recommended).
    */
@@ -144,14 +144,13 @@ export class CoursesController {
       );
     }
 
-    const result = await this.cloudinaryService.uploadPromoVideo(file);
+    const result = await this.s3Service.uploadPromoVideo(file);
 
     return this.coursesService.updateCourse(
       {
         id: courseId,
         // @ts-ignore
         promoVideoPlaybackId: result.public_id,
-        promoVideoAssetId: result.asset_id,
       },
       req.user.id,
     );
@@ -162,7 +161,7 @@ export class CoursesController {
    * Content-Type: multipart/form-data
    * Fields: "resource" (file), "title" (string)
    *
-   * Uploads a downloadable resource (PDF, doc, etc.) to Cloudinary.
+   * Uploads a downloadable resource (PDF, doc, etc.) to S3.
    */
   @Post(':id/resource')
   @HttpCode(HttpStatus.OK)

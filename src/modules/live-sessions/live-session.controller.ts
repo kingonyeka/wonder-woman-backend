@@ -15,7 +15,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
 import { LiveSessionsService } from './live-session.service';
-import { CloudinaryService } from '../../infrastructure/cloudinary/cloudinary.service';
+import { S3Service } from '../../infrastructure/s3/s3.service';
 import { LiveSession } from './entities/live-session.entity';
 import { LiveSessionResource } from './entities/live-session-resource.entity';
 
@@ -24,7 +24,7 @@ import { LiveSessionResource } from './entities/live-session-resource.entity';
 export class LiveSessionController {
   constructor(
     private readonly sessionsService: LiveSessionsService,
-    private readonly cloudinaryService: CloudinaryService,
+    private readonly s3Service: S3Service,
   ) {}
 
   @Post(':id/thumbnail')

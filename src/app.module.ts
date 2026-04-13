@@ -7,7 +7,7 @@ import { join } from 'path';
 
 import { DatabaseModule } from './database/database.module';
 import { RedisModule } from './infrastructure/queue/redis.module';
-import { CloudinaryModule } from './infrastructure/cloudinary/cloudinary.module';
+import { S3Module } from './infrastructure/s3/s3.module';
 import { MuxModule } from './infrastructure/mux/mux.module';
 import { MailModule } from './infrastructure/mail/mail.module';
 import { AppResolver } from './app.resolver';
@@ -50,7 +50,7 @@ import { ChatModule } from './modules/chat/chat.module';
 
     DatabaseModule,
     RedisModule,
-    CloudinaryModule,
+    S3Module,
     MuxModule,
     MailModule,
     AuthModule,

@@ -15,7 +15,7 @@ import {
 } from './dto/community.dto';
 
 import { User } from '../users/entities/user.entity';
-import { CloudinaryService } from '../../infrastructure/cloudinary/cloudinary.service';
+import { S3Service } from '../../infrastructure/s3/s3.service';
 import { NotificationService } from '../notifications/notification.service';
 import { NotificationType } from '../notifications/entities/notification.entity';
 import { MessageResponse } from '../../common/dto/message-response.dto';
@@ -38,7 +38,7 @@ export class CommunityService {
     @InjectRepository(SavedPost)
     private savedPostRepo: Repository<SavedPost>,
 
-    private cloudinaryService: CloudinaryService,
+    private s3Service: S3Service,
     private notificationService: NotificationService,
   ) {}
 
@@ -106,7 +106,7 @@ export class CommunityService {
 
     if (post.mediaPublicId) {
       const rt = post.mediaType === 'video' ? 'video' : 'image';
-      await this.cloudinaryService.deleteFile(post.mediaPublicId, rt).catch(() => null);
+      await this.s3Service.deleteFile(post.mediaPublicId, rt).catch(() => null);
     }
 
     await this.postRepo.remove(post);
@@ -124,16 +124,16 @@ export class CommunityService {
 
     if (post.mediaPublicId) {
       const rt = post.mediaType === 'video' ? 'video' : 'image';
-      await this.cloudinaryService.deleteFile(post.mediaPublicId, rt).catch(() => null);
+      await this.s3Service.deleteFile(post.mediaPublicId, rt).catch(() => null);
     }
 
     const isVideo = file.mimetype.startsWith('video/');
     let result: any;
 
     if (isVideo) {
-      result = await this.cloudinaryService.uploadPromoVideo(file);
+      result = await this.s3Service.uploadPromoVideo(file);
     } else {
-      result = await this.cloudinaryService.uploadCourseThumbnail(file);
+      result = await this.s3Service.uploadCourseThumbnail(file);
     }
 
     post.mediaUrl = result.secure_url;

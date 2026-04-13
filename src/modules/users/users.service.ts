@@ -17,7 +17,7 @@ import {
   PaginationInput,
   PaginatedUsersResponse,
 } from './dto/user.dto';
-import { CloudinaryService } from '../../infrastructure/cloudinary/cloudinary.service';
+import { S3Service } from '../../infrastructure/s3/s3.service';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 
 
@@ -30,7 +30,7 @@ export class UsersService {
     private profileRepo: Repository<UserProfile>,
     @InjectRepository(UserStreak)
     private streakRepo: Repository<UserStreak>,
-    private cloudinaryService: CloudinaryService,
+    private s3Service: S3Service,
   ) {}
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -70,10 +70,10 @@ export class UsersService {
     const profile = await this.findProfileOrFail(userId);
 
     if (profile.avatarPublicId) {
-      await this.cloudinaryService.deleteFile(profile.avatarPublicId, 'image');
+      await this.s3Service.deleteFile(profile.avatarPublicId, 'image');
     }
 
-    const result = await this.cloudinaryService.uploadAvatar(file);
+    const result = await this.s3Service.uploadAvatar(file);
 
     profile.avatar = result.secure_url;
     profile.avatarPublicId = result.public_id;

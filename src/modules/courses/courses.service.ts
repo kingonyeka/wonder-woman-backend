@@ -28,7 +28,7 @@ import {
 
 import { User, UserRole } from '../users/entities/user.entity';
 import { MuxService } from '../../infrastructure/mux/mux.service';
-import { CloudinaryService } from '../../infrastructure/cloudinary/cloudinary.service';
+import { S3Service } from '../../infrastructure/s3/s3.service';
 import { EnrollmentMail } from '../../infrastructure/mail/templates/enrollment.mail';
 import { CertificateMail } from '../../infrastructure/mail/templates/certificate.mail';
 import { MessageResponse } from '../../common/dto/message-response.dto';
@@ -61,7 +61,7 @@ export class CoursesService {
     private reviewRepo: Repository<CourseReview>,
 
     private muxService: MuxService,
-    private cloudinaryService: CloudinaryService,
+    private s3Service: S3Service,
     private enrollmentMail: EnrollmentMail,
     private certificateMail: CertificateMail,
   ) {}
@@ -620,7 +620,7 @@ export class CoursesService {
 
   // ─── Phase 2: Course Resources ───────────────────────────────────────────────
 
-  async uploadCourseResource(
+ async uploadCourseResource(
     courseId: string,
     file: Express.Multer.File,
     title: string,
@@ -629,15 +629,20 @@ export class CoursesService {
     const course = await this.findCourseOrFail(courseId);
     this.assertIsInstructor(course, userId);
 
-    const result = await this.cloudinaryService.uploadResource(file);
+    const result = await this.s3Service.uploadResource(file);
+
+    // Derive fileType from the original filename extension (e.g. "pdf", "docx").
+    // Falls back to the MIME subtype if the extension is missing.
+    const ext = (file.originalname.split('.').pop() ?? '').toLowerCase();
+    const fileType = ext || file.mimetype.split('/').pop() || 'bin';
 
     const resource = this.resourceRepo.create({
       courseId,
       title,
       url: result.secure_url,
       publicId: result.public_id,
-      fileSize: result.bytes,
-      fileType: result.format,
+      fileSize: file.size,
+      fileType,
     });
 
     const saved = await this.resourceRepo.save(resource);
@@ -661,7 +666,7 @@ export class CoursesService {
     this.assertIsInstructor(resource.course, userId);
 
     if (resource.publicId) {
-      await this.cloudinaryService.deleteFile(resource.publicId, 'raw');
+      await this.s3Service.deleteFile(resource.publicId, 'raw');
     }
 
     await this.resourceRepo.remove(resource);
@@ -670,7 +675,7 @@ export class CoursesService {
     return { success: true, message: 'Resource deleted' };
   }
 
-  // ─── Phase 2: Course Reviews ─────────────────────────────────────────────────
+
 
   async submitReview(
     courseId: string,
@@ -723,7 +728,7 @@ export class CoursesService {
     });
   }
 
-  // ─── Phase 2: Section/Lecture reordering ─────────────────────────────────────
+
 
   async reorderSections(courseId: string, orderedIds: string[], userId: string): Promise<MessageResponse> {
     const course = await this.findCourseOrFail(courseId);
@@ -749,7 +754,7 @@ export class CoursesService {
     return { success: true, message: 'Lectures reordered' };
   }
 
-  // ─── Phase 6: Creator Dashboard Analytics ────────────────────────────────────
+
 
   async getCreatorDashboard(creatorId: string): Promise<{
     totalStudents: number;

@@ -13,7 +13,7 @@ import { LiveSessionController } from './live-session.controller';
 import { MuxModule } from '../../infrastructure/mux/mux.module';
 import { MailModule } from '../../infrastructure/mail/mail.module';
 import { AuthModule } from '../auth/auth.module';
-import { CloudinaryModule } from '../../infrastructure/cloudinary/cloudinary.module';
+import { S3Module } from '../../infrastructure/s3/s3.module';
 
 @Module({
   imports: [
@@ -22,7 +22,7 @@ import { CloudinaryModule } from '../../infrastructure/cloudinary/cloudinary.mod
     MuxModule,
     MailModule,
     AuthModule,
-    CloudinaryModule,
+    S3Module,
   ],
   providers: [LiveSessionsService, LiveSessionsResolver],
   controllers: [LiveSessionController],

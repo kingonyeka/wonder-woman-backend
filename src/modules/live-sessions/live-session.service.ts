@@ -22,7 +22,7 @@ import {
 
 import { User, UserRole } from '../users/entities/user.entity';
 import { MuxService } from '../../infrastructure/mux/mux.service';
-import { CloudinaryService } from '../../infrastructure/cloudinary/cloudinary.service';
+import { S3Service } from '../../infrastructure/s3/s3.service';
 import { LiveSessionMail } from '../../infrastructure/mail/templates/live-session.mail';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 import { LiveSessionResource, ResourceType } from './entities/live-session-resource.entity';
@@ -41,7 +41,7 @@ export class LiveSessionsService {
     private resourceRepo: Repository<LiveSessionResource>,
 
     private muxService: MuxService,
-    private cloudinaryService: CloudinaryService,
+    private s3Service: S3Service,
     private liveSessionMail: LiveSessionMail,
   ) {}
 
@@ -444,10 +444,10 @@ export class LiveSessionsService {
 
     // Delete old thumbnail if exists
     if (session.thumbnailPublicId) {
-      await this.cloudinaryService.deleteFile(session.thumbnailPublicId, 'image').catch(() => null);
+      await this.s3Service.deleteFile(session.thumbnailPublicId, 'image').catch(() => null);
     }
 
-    const result = await this.cloudinaryService.uploadCourseThumbnail(file);
+    const result = await this.s3Service.uploadCourseThumbnail(file);
     session.thumbnailUrl = result.secure_url;
     session.thumbnailPublicId = result.public_id;
     return this.sessionRepo.save(session);
@@ -464,7 +464,7 @@ export class LiveSessionsService {
     const session = await this.findSessionOrFail(sessionId);
     this.assertIsHost(session, userId);
 
-    const result = await this.cloudinaryService.uploadResource(file);
+    const result = await this.s3Service.uploadResource(file);
 
     const resource = this.resourceRepo.create({
       title,

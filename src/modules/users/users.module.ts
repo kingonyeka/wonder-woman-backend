@@ -10,7 +10,7 @@ import { User } from './entities/user.entity';
 import { UserProfile } from './entities/user-profile.entity';
 import { UserStreak } from './entities/user-streak.entity';
 import { AuthModule } from '../auth/auth.module';
-import { CloudinaryModule } from '../../infrastructure/cloudinary/cloudinary.module';
+import { S3Module } from '../../infrastructure/s3/s3.module';
 
 
 
@@ -22,7 +22,7 @@ import { CloudinaryModule } from '../../infrastructure/cloudinary/cloudinary.mod
 
     AuthModule,
 
-    CloudinaryModule,
+    S3Module,
   ],
   providers: [UsersService, UsersResolver],
   controllers: [UsersController],
