@@ -5,18 +5,20 @@ import databaseConfig from './database.config';
 
 @Module({
   imports: [
+    
     TypeOrmModule.forRootAsync({
-      imports: [ConfigModule.forFeature(databaseConfig)],
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'postgres',
-        url: config.get<string>('database.url'),
-        ssl: config.get('database.ssl'),
-        synchronize: config.get<boolean>('database.synchronize'),
-        logging: config.get<boolean>('database.logging'),
-        entities: [__dirname + '/../../**/*.entity{.ts,.js}'],
-      }),
-    }),
+        imports: [ConfigModule.forFeature(databaseConfig)],
+        inject: [ConfigService],
+        useFactory: (config: ConfigService) => ({
+            type: 'postgres',
+            url: config.get<string>('database.url'),
+            ssl: config.get('database.ssl'),
+            synchronize: config.get<boolean>('database.synchronize'),
+            logging: config.get<boolean>('database.logging'),
+            entities: config.get<string[]>('database.entities'),
+            autoLoadEntities: true, 
+  }),
+})
   ],
 })
 export class DatabaseModule {}

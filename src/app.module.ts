@@ -7,10 +7,20 @@ import { join } from 'path';
 
 import { DatabaseModule } from './database/database.module';
 import { RedisModule } from './infrastructure/queue/redis.module';
-import { CloudinaryModule } from './infrastructure/cloudinary/cloudinary.module';
-import { MuxModule } from './infrastructure/mux/mux.module';
+import { S3Module } from './infrastructure/s3/s3.module';
+import { IvsModule } from './infrastructure/ivs/ivs.module';
 import { MailModule } from './infrastructure/mail/mail.module';
 import { AppResolver } from './app.resolver';
+import { AuthModule } from './modules/auth/auth.module';
+import { UsersModule } from './modules/users/users.module';
+import { NotificationSettingsModule } from './modules/notifications/notification.settings.module';
+import { LiveSessionsModule } from './modules/live-sessions/live-session.module';
+import { CoursesModule } from './modules/courses/courses.module';
+import { OrdersModule } from './modules/orders/order.module';
+import { CommunityModule } from './modules/community/community.module';
+import { HelpCenterModule } from './modules/help-center/help-center.module';
+import { WebhooksModule } from './modules/webhooks/webhooks.module';
+import { ChatModule } from './modules/chat/chat.module';
 
 @Module({
   imports: [
@@ -23,7 +33,8 @@ import { AppResolver } from './app.resolver';
       autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
       sortSchema: true,
       playground: true,
-      context: ({ req }) => ({ req }),
+      csrfPrevention: false,
+      context: ({ req, res }) => ({ req, res }),
     }),
 
     ThrottlerModule.forRoot([
@@ -35,9 +46,19 @@ import { AppResolver } from './app.resolver';
 
     DatabaseModule,
     RedisModule,
-    CloudinaryModule,
-    MuxModule,
+    S3Module,
+    IvsModule,
     MailModule,
+    AuthModule,
+    UsersModule,
+    NotificationSettingsModule,
+    LiveSessionsModule,
+    CoursesModule,
+    OrdersModule,
+    CommunityModule,
+    HelpCenterModule,
+    WebhooksModule,
+    ChatModule,
   ],
   providers: [AppResolver],
 })

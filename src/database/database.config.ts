@@ -1,11 +1,18 @@
 import { registerAs } from '@nestjs/config';
+import { join } from 'path';
+
 
 export default registerAs('database', () => ({
   url: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false,
-  },
-  synchronize: process.env.NODE_ENV !== 'production', // auto-creates tables in dev
-  logging: process.env.NODE_ENV === 'development', // logs SQL queries in dev
-  entities: [__dirname + '/../../**/*.entity{.ts,.js}'], // finds all entities
+
+  ssl:
+    process.env.NODE_ENV === 'production'
+      ? { rejectUnauthorized: true }
+      : false,
+
+  synchronize: process.env.NODE_ENV !== 'production',
+
+  logging: process.env.NODE_ENV === 'development',
+
+  entities: [join(__dirname, '../../**/*.entity.js')],
 }));

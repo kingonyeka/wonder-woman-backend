@@ -6,66 +6,28 @@ import { Resend } from 'resend';
 export class MailService {
   private resend: Resend;
   private readonly logger = new Logger(MailService.name);
-  private readonly from: string;
+  readonly from: string;
 
   constructor(private config: ConfigService) {
-    this.resend = new Resend(this.config.get<string>('mail.resendApiKey'));
-    this.from = this.config.get<string>('mail.from') ?? '';
+    this.resend = new Resend(this.config.get<string>('RESEND_API_KEY') ?? '');
+    this.from = this.config.get<string>('MAIL_FROM') ?? '';
   }
 
-  async sendWelcome(to: string, name: string): Promise<void> {
-    // template coming soon
-  }
+  // ─── Core send method — all templates call this ───────────────────────────────
 
-  async sendVerificationEmail(
-    to: string,
-    name: string,
-    token: string,
-  ): Promise<void> {
-    // template coming soon
-  }
+  async send(to: string, subject: string, html: string): Promise<void> {
+    const { data, error } = await this.resend.emails.send({
+      from: this.from,
+      to,
+      subject,
+      html,
+    });
 
-  async sendPasswordReset(
-    to: string,
-    name: string,
-    token: string,
-  ): Promise<void> {
-    // template coming soon
-  }
+    if (error) {
+      this.logger.error(`Failed to send email to ${to}`, JSON.stringify(error));
+      return;
+    }
 
-  async sendPurchaseReceipt(
-    to: string,
-    name: string,
-    courseName: string,
-    amount: number,
-  ): Promise<void> {
-    // template coming soon
-  }
-
-  async sendEnrollmentConfirmation(
-    to: string,
-    name: string,
-    courseName: string,
-  ): Promise<void> {
-    // template coming soon
-  }
-
-  async sendCertificate(
-    to: string,
-    name: string,
-    courseName: string,
-    certificateUrl: string,
-  ): Promise<void> {
-    // template coming soon
-  }
-
-  async sendLiveSessionReminder(
-    to: string,
-    name: string,
-    sessionTitle: string,
-    startTime: Date,
-    sessionUrl: string,
-  ): Promise<void> {
-    // template coming soon
+    this.logger.log(`Email sent to ${to} — id: ${data?.id}`);
   }
 }
