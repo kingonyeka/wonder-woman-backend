@@ -135,6 +135,10 @@ export class StreamKeyResponse {
   @Field()
   streamKey!: string;
 
+  /** RTMPS ingest endpoint — what the creator pastes into OBS / Streamlabs. */
+  @Field({ nullable: true })
+  ingestEndpoint?: string;
+
   @Field()
   sessionId!: string;
 }

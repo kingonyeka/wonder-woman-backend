@@ -16,7 +16,7 @@ import { CoursesResolver } from './courses.resolver';
 import { CoursesController } from './course.controller';
 import { MailModule } from '../../infrastructure/mail/mail.module';
 
-import { MuxModule } from '../../infrastructure/mux/mux.module';
+import { MediaConvertModule } from '../../infrastructure/mediaconvert/mediaconvert.module';
 import { S3Module } from '../../infrastructure/s3/s3.module';
 import { AuthModule } from '../auth/auth.module';
 
@@ -34,7 +34,7 @@ import { AuthModule } from '../auth/auth.module';
     ]),
 
     MulterModule.register({ storage: memoryStorage() }),
-    MuxModule,
+    MediaConvertModule,
     S3Module,
     AuthModule,
     MailModule,

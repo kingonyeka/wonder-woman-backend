@@ -23,11 +23,10 @@ import {
   CreateLectureInput,
   CourseFilterInput,
   PaginatedCoursesResponse,
-  MuxUploadResponse,
 } from './dto/course.dto';
 
 import { User, UserRole } from '../users/entities/user.entity';
-import { MuxService } from '../../infrastructure/mux/mux.service';
+import { MediaConvertService } from '../../infrastructure/mediaconvert/mediaconvert.service';
 import { S3Service } from '../../infrastructure/s3/s3.service';
 import { EnrollmentMail } from '../../infrastructure/mail/templates/enrollment.mail';
 import { CertificateMail } from '../../infrastructure/mail/templates/certificate.mail';
@@ -60,7 +59,7 @@ export class CoursesService {
     @InjectRepository(CourseReview)
     private reviewRepo: Repository<CourseReview>,
 
-    private muxService: MuxService,
+    private mediaConvertService: MediaConvertService,
     private s3Service: S3Service,
     private enrollmentMail: EnrollmentMail,
     private certificateMail: CertificateMail,
@@ -347,19 +346,14 @@ export class CoursesService {
   }
 
   /**
-   * getMuxUploadUrl — creator gets a Mux direct upload URL to upload
-   * a lecture video. After upload, Mux calls a webhook and we store
-   * the assetId/playbackId on the lecture.
+   * uploadLectureVideo — creator uploads an MP4 directly to the backend.
+   * The file lands in S3 and a MediaConvert HLS transcode job is submitted.
+   * The lecture row gets mediaConvertJobId set immediately (status: processing).
+   * When the job completes, the MediaConvert webhook sets playbackUrl.
    */
-  async getMuxUploadUrl(): Promise<MuxUploadResponse> {
-    return this.muxService.createDirectUpload();
-  }
-
-  async setLectureVideo(
+  async uploadLectureVideo(
     lectureId: string,
-    muxAssetId: string,
-    muxPlaybackId: string,
-    durationSeconds: number,
+    file: Express.Multer.File,
     userId: string,
   ): Promise<CourseLecture> {
     const lecture = await this.lectureRepo.findOne({
@@ -369,9 +363,11 @@ export class CoursesService {
     if (!lecture) throw new NotFoundException('Lecture not found');
     this.assertIsInstructor(lecture.section.course, userId);
 
-    lecture.muxAssetId = muxAssetId;
-    lecture.muxPlaybackId = muxPlaybackId;
-    lecture.durationSeconds = durationSeconds;
+    const { jobId } = await this.mediaConvertService.uploadAndTranscode(file, lectureId);
+
+    lecture.mediaConvertJobId = jobId;
+    // Clear any old playbackUrl so isProcessing returns true
+    lecture.playbackUrl = undefined;
 
     return this.lectureRepo.save(lecture);
   }
@@ -383,10 +379,6 @@ export class CoursesService {
     });
     if (!lecture) throw new NotFoundException('Lecture not found');
     this.assertIsInstructor(lecture.section.course, userId);
-
-    if (lecture.muxAssetId) {
-      await this.muxService.deleteVideo(lecture.muxAssetId);
-    }
 
     await this.lectureRepo.remove(lecture);
     return { success: true, message: 'Lecture deleted' };

@@ -8,7 +8,7 @@ import { join } from 'path';
 import { DatabaseModule } from './database/database.module';
 import { RedisModule } from './infrastructure/queue/redis.module';
 import { S3Module } from './infrastructure/s3/s3.module';
-import { MuxModule } from './infrastructure/mux/mux.module';
+import { IvsModule } from './infrastructure/ivs/ivs.module';
 import { MailModule } from './infrastructure/mail/mail.module';
 import { AppResolver } from './app.resolver';
 import { AuthModule } from './modules/auth/auth.module';
@@ -33,11 +33,7 @@ import { ChatModule } from './modules/chat/chat.module';
       autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
       sortSchema: true,
       playground: true,
-      // Disable CSRF prevention — security is handled by CORS + HttpOnly cookies
       csrfPrevention: false,
-      // Expose BOTH req and res in the GraphQL context.
-      // req is needed for reading cookies in JwtStrategy.
-      // res is needed for setting/clearing cookies in AuthResolver login/logout mutations.
       context: ({ req, res }) => ({ req, res }),
     }),
 
@@ -51,7 +47,7 @@ import { ChatModule } from './modules/chat/chat.module';
     DatabaseModule,
     RedisModule,
     S3Module,
-    MuxModule,
+    IvsModule,
     MailModule,
     AuthModule,
     UsersModule,

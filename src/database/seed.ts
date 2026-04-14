@@ -432,7 +432,7 @@ async function seed() {
     lectureRepo.save(lectureRepo.create({
       title, order, durationSeconds, isPreview, type, content,
       section, sectionId: section.id,
-      muxPlaybackId: type === LectureType.VIDEO ? 'DS00Spx1CV902MCtPj5WknGlR102V5HFkDe' : undefined,
+      // playbackUrl will be set by MediaConvert webhook after upload
     }));
 
   // Course 1 — Lighting 101 (3 sections)
@@ -730,9 +730,9 @@ async function seed() {
     startedAt: new Date(Date.now() - 25 * 60 * 1000),
     host: jane,
     hostId: jane.id,
-    muxPlaybackId: 'DS00Spx1CV902MCtPj5WknGlR102V5HFkDe',
-    muxLiveStreamId: 'seed_live_stream_abc123',
-    muxStreamKey: 'seed_stream_key_abc123',
+    ivsPlaybackUrl: 'https://fcc3ddae59ed.us-east-1.playback.live-video.net/api/video/v1/us-east-1.seed.channel.m3u8',
+    ivsChannelArn: 'arn:aws:ivs:us-east-1:000000000000:channel/seed-channel-abc123',
+    ivsStreamKey: 'seed_stream_key_abc123',
     viewerCount: 47,
     thumbnailUrl: 'https://images.unsplash.com/photo-1578269174936-2709b6aeb913?w=1280&h=720&fit=crop',
   }));
@@ -806,7 +806,7 @@ async function seed() {
     endedAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000 + 90 * 60 * 1000),
     host: jane,
     hostId: jane.id,
-    muxAssetId: 'seed_recording_asset_xyz789',
+    recordingUrl: 'https://wonder-woman.s3.us-east-1.amazonaws.com/ivs/recordings/seed/stream1/2026-01-01/media/hls/master.m3u8',
     thumbnailUrl: 'https://images.unsplash.com/photo-1553783641-0cc6872085bf?w=1280&h=720&fit=crop',
   }));
 

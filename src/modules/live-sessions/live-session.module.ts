@@ -10,7 +10,7 @@ import { LiveSessionsService } from './live-session.service';
 import { LiveSessionsResolver } from './live-session.resolver';
 import { LiveSessionController } from './live-session.controller';
 
-import { MuxModule } from '../../infrastructure/mux/mux.module';
+import { IvsModule } from '../../infrastructure/ivs/ivs.module';
 import { MailModule } from '../../infrastructure/mail/mail.module';
 import { AuthModule } from '../auth/auth.module';
 import { S3Module } from '../../infrastructure/s3/s3.module';
@@ -19,7 +19,7 @@ import { S3Module } from '../../infrastructure/s3/s3.module';
   imports: [
     TypeOrmModule.forFeature([LiveSession, LiveSessionAttendee, LiveSessionResource]),
     MulterModule.register({ storage: memoryStorage() }),
-    MuxModule,
+    IvsModule,
     MailModule,
     AuthModule,
     S3Module,

@@ -64,25 +64,51 @@ export class LiveSession {
   @Column({ nullable: true, type: 'timestamptz' })
   endedAt?: Date;
 
-  // ─── Mux fields ──────────────────────────────────────────────────────────────
+  // ─── IVS fields ──────────────────────────────────────────────────────────────
 
-  // Internal — never exposed via GraphQL (streaming credential)
+  /**
+   * IVS channel ARN — internal, never exposed via GraphQL.
+   * Column name kept as mux_live_stream_id in DB so existing rows survive;
+   * rename it in a migration whenever convenient.
+   */
+  @Column({ name: 'mux_live_stream_id', nullable: true })
+  ivsChannelArn?: string;
+
+  /**
+   * RTMPS stream key value — returned to the creator only via streamKey query.
+   * Column kept as mux_stream_key in DB.
+   */
+  @Column({ name: 'mux_stream_key', nullable: true })
+  ivsStreamKey?: string;
+
+  /**
+   * RTMPS ingest endpoint (host part only, e.g. a1b2c3.global-contribute.live-video.net).
+   * Stored in the old mux_playback_id column for now.
+   */
+  @Column({ name: 'mux_playback_id', nullable: true })
+  ivsIngestEndpoint?: string;
+
+  /**
+   * Full IVS HLS playback URL — already a complete .m3u8 URL.
+   * New column; add it via migration: ALTER TABLE live_sessions ADD COLUMN ivs_playback_url varchar;
+   */
   @Column({ nullable: true })
-  muxLiveStreamId?: string;
+  ivsPlaybackUrl?: string;
 
-  // Internal — returned only via the streamKey query (creator only)
+  /**
+   * IVS stream-key ARN — needed when deleting the channel on cancel.
+   */
   @Column({ nullable: true })
-  muxStreamKey?: string;
+  ivsStreamKeyArn?: string;
 
-  // Exposed — used by the frontend to build the HLS player URL
+  /**
+   * S3 HLS recording URL set by the IVS recording webhook after the stream ends.
+   * Replaces the old muxAssetId flow entirely.
+   * New column: ALTER TABLE live_sessions ADD COLUMN recording_url varchar;
+   */
   @Field({ nullable: true })
   @Column({ nullable: true })
-  muxPlaybackId?: string;
-
-  // Exposed — used to retrieve the recording after stream ends
-  @Field({ nullable: true })
-  @Column({ nullable: true })
-  muxAssetId?: string;
+  recordingUrl?: string;
 
   @Field(() => Int)
   @Column({ type: 'int', default: 0 })
@@ -119,19 +145,23 @@ export class LiveSession {
   updatedAt!: Date;
 
   // ─── Computed fields ──────────────────────────────────────────────────────────
-  // Fix: NestJS GraphQL cannot infer return types from TypeScript getters.
-  // You MUST pass an explicit type factory () => String to @Field()
-  // otherwise it throws UndefinedTypeError at schema build time.
 
+  /**
+   * Live  → ivsPlaybackUrl (the IVS channel HLS URL).
+   * Ended → recordingUrl   (S3 HLS recording URL), once recording is ready.
+   * Both are already full .m3u8 URLs — no string construction needed.
+   */
   @Field(() => String, { nullable: true })
   get playbackUrl(): string | undefined {
-    if (!this.muxPlaybackId) return undefined;
-    return `https://stream.mux.com/${this.muxPlaybackId}.m3u8`;
+    if (this.status === LiveSessionStatus.ENDED && this.recordingUrl) {
+      return this.recordingUrl;
+    }
+    return this.ivsPlaybackUrl ?? undefined;
   }
 
+  /** Falls back gracefully; creators should upload a custom thumbnail. */
   @Field(() => String, { nullable: true })
   get thumbnailFallback(): string | undefined {
-    if (!this.muxPlaybackId) return undefined;
-    return `https://image.mux.com/${this.muxPlaybackId}/thumbnail.jpg`;
+    return this.thumbnailUrl ?? undefined;
   }
 }

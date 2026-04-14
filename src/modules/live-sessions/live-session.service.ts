@@ -21,7 +21,7 @@ import {
 } from './dto/live-session.dto';
 
 import { User, UserRole } from '../users/entities/user.entity';
-import { MuxService } from '../../infrastructure/mux/mux.service';
+import { IvsService } from '../../infrastructure/ivs/ivs.service';
 import { S3Service } from '../../infrastructure/s3/s3.service';
 import { LiveSessionMail } from '../../infrastructure/mail/templates/live-session.mail';
 import { MessageResponse } from '../../common/dto/message-response.dto';
@@ -40,7 +40,7 @@ export class LiveSessionsService {
     @InjectRepository(LiveSessionResource)
     private resourceRepo: Repository<LiveSessionResource>,
 
-    private muxService: MuxService,
+    private ivsService: IvsService,
     private s3Service: S3Service,
     private liveSessionMail: LiveSessionMail,
   ) {}
@@ -62,7 +62,7 @@ export class LiveSessionsService {
   // ─── Queries ──────────────────────────────────────────────────────────────────
 
   /**
-   * getLiveSessionsPage — powers the entire Live Sessions page (Image 1).
+   * getLiveSessionsPage — powers the entire Live Sessions page.
    *
    * Returns all three sections in a single query so the frontend
    * doesn't need three separate round trips:
@@ -126,7 +126,8 @@ export class LiveSessionsService {
       .leftJoinAndSelect('s.host', 'host')
       .leftJoinAndSelect('host.profile', 'profile')
       .where('s.status = :status', { status: LiveSessionStatus.ENDED })
-      .andWhere('s.muxAssetId IS NOT NULL')
+      // Show all ended sessions; recordingUrl will be null until the
+      // IVS recording webhook fires, frontend can show a "processing" state.
       .orderBy('s.endedAt', 'DESC')
       .skip(skip)
       .take(limit)
@@ -145,10 +146,6 @@ export class LiveSessionsService {
     return this.findSessionOrFail(id);
   }
 
-  /**
-   * getAllUpcomingSessions — powers the "View all" page (Image 5).
-   * Shows the full paginated grid of upcoming sessions.
-   */
   async getAllUpcomingSessions(
     input: LiveSessionPaginationInput,
   ): Promise<PaginatedLiveSessionsResponse> {
@@ -208,8 +205,13 @@ export class LiveSessionsService {
       throw new BadRequestException('Scheduled time must be in the future');
     }
 
-    const { liveStreamId, streamKey, playbackId } =
-      await this.muxService.createLiveStream(input.title);
+    const {
+      liveStreamId,
+      streamKey,
+      streamKeyArn,
+      ingestEndpoint,
+      playbackUrl,
+    } = await this.ivsService.createLiveStream(input.title);
 
     const session = this.sessionRepo.create({
       title: input.title,
@@ -217,9 +219,11 @@ export class LiveSessionsService {
       scheduledAt,
       host,
       hostId: host.id,
-      muxLiveStreamId: liveStreamId,
-      muxStreamKey: streamKey,
-      muxPlaybackId: playbackId,
+      ivsChannelArn:   liveStreamId,
+      ivsStreamKey:    streamKey,
+      ivsStreamKeyArn: streamKeyArn,
+      ivsIngestEndpoint: ingestEndpoint,
+      ivsPlaybackUrl:  playbackUrl,
       status: LiveSessionStatus.SCHEDULED,
     });
 
@@ -230,11 +234,15 @@ export class LiveSessionsService {
     const session = await this.findSessionOrFail(sessionId);
     this.assertIsHost(session, userId);
 
-    if (!session.muxStreamKey) {
+    if (!session.ivsStreamKey) {
       throw new BadRequestException('No stream key found for this session');
     }
 
-    return { streamKey: session.muxStreamKey, sessionId: session.id };
+    return {
+      streamKey:     session.ivsStreamKey,
+      ingestEndpoint: session.ivsIngestEndpoint,
+      sessionId:     session.id,
+    };
   }
 
   async updateSession(
@@ -300,8 +308,8 @@ export class LiveSessionsService {
       throw new BadRequestException('Session is not currently live');
     }
 
-    if (session.muxLiveStreamId) {
-      await this.muxService.endLiveStream(session.muxLiveStreamId);
+    if (session.ivsChannelArn) {
+      await this.ivsService.endLiveStream(session.ivsChannelArn);
     }
 
     session.status = LiveSessionStatus.ENDED;
@@ -323,8 +331,8 @@ export class LiveSessionsService {
       throw new ConflictException('Session is already cancelled');
     }
 
-    if (session.muxLiveStreamId) {
-      await this.muxService.deleteLiveStream(session.muxLiveStreamId);
+    if (session.ivsChannelArn) {
+      await this.ivsService.deleteLiveStream(session.ivsChannelArn);
     }
 
     session.status = LiveSessionStatus.CANCELLED;
@@ -363,7 +371,6 @@ export class LiveSessionsService {
       }),
     );
 
-    // Send reminder email — "session about to start" (Image 3)
     const sessionUrl = `${process.env.FRONTEND_URL}/live/${sessionId}`;
     await this.liveSessionMail.sendReminder(
       user.email,
@@ -432,7 +439,7 @@ export class LiveSessionsService {
     return { success: true, message: 'Resource removed' };
   }
 
-  // ─── Phase 4: Thumbnail Upload ────────────────────────────────────────────────
+  // ─── Thumbnail Upload ─────────────────────────────────────────────────────────
 
   async uploadThumbnail(
     sessionId: string,
@@ -442,7 +449,6 @@ export class LiveSessionsService {
     const session = await this.findSessionOrFail(sessionId);
     this.assertIsHost(session, userId);
 
-    // Delete old thumbnail if exists
     if (session.thumbnailPublicId) {
       await this.s3Service.deleteFile(session.thumbnailPublicId, 'image').catch(() => null);
     }
@@ -453,7 +459,7 @@ export class LiveSessionsService {
     return this.sessionRepo.save(session);
   }
 
-  // ─── Phase 4: File Resource Upload ───────────────────────────────────────────
+  // ─── File Resource Upload ─────────────────────────────────────────────────────
 
   async uploadSessionFile(
     sessionId: string,
@@ -475,5 +481,27 @@ export class LiveSessionsService {
     });
 
     return this.resourceRepo.save(resource);
+  }
+
+  // ─── Called by webhook handler ────────────────────────────────────────────────
+
+  /**
+   * Called by the IVS recording webhook when a recording is available in S3.
+   * Finds the session by its IVS channel ARN and stores the recording URL.
+   */
+  async setRecordingUrl(channelArn: string, recordingUrl: string): Promise<void> {
+    const session = await this.sessionRepo.findOne({
+      where: { ivsChannelArn: channelArn },
+    });
+
+    if (!session) return; // Not our session — ignore
+
+    session.recordingUrl = recordingUrl;
+    if (session.status !== LiveSessionStatus.ENDED) {
+      session.status = LiveSessionStatus.ENDED;
+      session.endedAt = new Date();
+    }
+
+    await this.sessionRepo.save(session);
   }
 }

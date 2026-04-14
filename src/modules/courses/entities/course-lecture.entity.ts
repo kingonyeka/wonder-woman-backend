@@ -10,7 +10,6 @@ import {
 import { Field, ID, Int, ObjectType, registerEnumType } from '@nestjs/graphql';
 import { CourseSection } from './course-section.entity';
 
-// Image 7: lectures show type "Video" or "Reading"
 export enum LectureType {
   VIDEO    = 'video',
   READING  = 'reading',
@@ -26,7 +25,6 @@ export class CourseLecture {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
-  // e.g. "Introduction to lighting", "Understanding White Balance" (Image 7)
   @Field()
   @Column()
   title!: string;
@@ -35,33 +33,56 @@ export class CourseLecture {
   @Column({ type: 'varchar', default: LectureType.VIDEO })
   type!: LectureType;
 
-  // Duration in seconds — displayed as "26 mins" or "1.26 hours" (Image 7)
   @Field(() => Int)
   @Column({ type: 'int', default: 0 })
   durationSeconds!: number;
 
-  // Display order within the section
   @Field(() => Int)
   @Column({ type: 'int', default: 0 })
   order!: number;
 
-  // Whether non-enrolled users can preview this lecture
   @Field()
   @Column({ default: false })
   isPreview!: boolean;
 
-  // ─── Mux video fields (for VIDEO type lectures) ───────────────────────────────
-  @Column({ nullable: true })
-  muxAssetId?: string;
+  // ─── Video fields ─────────────────────────────────────────────────────────────
 
+  /**
+   * MediaConvert job ID — set when the upload is submitted, cleared once ready.
+   * Used to show a "processing" spinner on the creator dashboard.
+   */
+  @Column({ nullable: true })
+  mediaConvertJobId?: string;
+
+  /**
+   * Final HLS playback URL — set by the MediaConvert webhook when the job
+   * completes. This is a full HTTPS .m3u8 URL on S3.
+   *
+   * Column kept as mux_playback_id in the DB so existing rows survive.
+   * Rename it via migration when convenient:
+   *   ALTER TABLE course_lectures RENAME COLUMN mux_playback_id TO playback_url;
+   */
   @Field({ nullable: true })
-  @Column({ nullable: true })
-  muxPlaybackId?: string;
+  @Column({ name: 'mux_playback_id', nullable: true })
+  playbackUrl?: string;
 
-  // ─── Reading content (for READING type lectures) ──────────────────────────────
+  /**
+   * muxAssetId column is kept in the DB under its original name for existing
+   * rows, but is no longer used in code. We store the MediaConvert job ID
+   * instead (mediaConvertJobId above).
+   *
+   * @deprecated kept for DB backwards-compat only; do not read/write in code.
+   */
+  @Column({ name: 'mux_asset_id', nullable: true, select: false })
+  _legacyMuxAssetId?: string;
+
+  // ─── Reading content ──────────────────────────────────────────────────────────
+
   @Field({ nullable: true })
   @Column({ nullable: true, type: 'text' })
   content?: string;
+
+  // ─── Relations ───────────────────────────────────────────────────────────────
 
   @ManyToOne(() => CourseSection, (section) => section.lectures, {
     onDelete: 'CASCADE',
@@ -71,6 +92,8 @@ export class CourseLecture {
 
   @Column()
   sectionId!: string;
+
+  // ─── Timestamps ──────────────────────────────────────────────────────────────
 
   @Field()
   @CreateDateColumn()
@@ -82,7 +105,6 @@ export class CourseLecture {
 
   // ─── Computed ─────────────────────────────────────────────────────────────────
 
-  // Returns "26 mins" or "1.26 hours" matching Image 7 display format
   @Field(() => String)
   get durationLabel(): string {
     const minutes = Math.round(this.durationSeconds / 60);
@@ -91,10 +113,12 @@ export class CourseLecture {
     return `${hours} hours`;
   }
 
-  // HLS playback URL built from muxPlaybackId
-  @Field(() => String, { nullable: true })
-  get playbackUrl(): string | undefined {
-    if (!this.muxPlaybackId) return undefined;
-    return `https://stream.mux.com/${this.muxPlaybackId}.m3u8`;
+  /**
+   * isProcessing — true while the MediaConvert job is running.
+   * The frontend can show a spinner/badge on the lecture until this clears.
+   */
+  @Field(() => Boolean)
+  get isProcessing(): boolean {
+    return !!this.mediaConvertJobId && !this.playbackUrl;
   }
 }

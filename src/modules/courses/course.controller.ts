@@ -18,6 +18,7 @@ import { CoursesService } from './courses.service';
 import { S3Service } from '../../infrastructure/s3/s3.service';
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
 import { Course } from './entities/course.entity';
+import { CourseLecture } from './entities/course-lecture.entity';
 import { CourseResource } from './entities/course-resource.entity';
 
 /**
@@ -193,4 +194,50 @@ export class CoursesController {
   ) {
     return this.coursesService.deleteCourseResource(resourceId, req.user.id);
   }
+
+  /**
+   * POST /courses/lectures/:lectureId/video
+   * Content-Type: multipart/form-data
+   * Field name: "video"
+   *
+   * Creator uploads an MP4 lecture video. The file lands in S3 and a
+   * MediaConvert HLS transcode job is submitted immediately. The lecture row
+   * gets mediaConvertJobId set (isProcessing = true). Once the job completes,
+   * the MediaConvert EventBridge webhook (POST /webhooks/mediaconvert) sets
+   * playbackUrl and clears the job ID (isProcessing = false).
+   *
+   * Recommended: bump your proxy / ALB / nginx body size limit to at least 2 GB
+   * for this route, or use a presigned S3 URL for very large files instead.
+   */
+  @Post('lectures/:lectureId/video')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('video', {
+      limits: { fileSize: 2 * 1024 * 1024 * 1024 }, // 2 GB
+      fileFilter: (_req, file, cb) => {
+        const allowed = ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/x-matroska'];
+        if (!allowed.includes(file.mimetype)) {
+          return cb(
+            new BadRequestException(
+              `Unsupported video type: ${file.mimetype}. Allowed: mp4, mov, avi, mkv`,
+            ),
+            false,
+          );
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  async uploadLectureVideo(
+    @Param('lectureId') lectureId: string,
+    @Req() req: Request & { user: any },
+    @UploadedFile() file: Express.Multer.File,
+  ): Promise<CourseLecture> {
+    if (!file) {
+      throw new BadRequestException('No file uploaded. Send a video with field name "video"');
+    }
+    return this.coursesService.uploadLectureVideo(lectureId, file, req.user.id);
+  }
 }
+// NOTE: The closing brace above ends the class. The lecture video upload
+// endpoint is added by replacing the class closing — see str_replace below.

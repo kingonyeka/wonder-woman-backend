@@ -17,7 +17,6 @@ import {
   CreateLectureInput,
   CourseFilterInput,
   PaginatedCoursesResponse,
-  MuxUploadResponse,
 } from './dto/course.dto';
 
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
@@ -147,30 +146,6 @@ export class CoursesResolver {
     @CurrentUser() user: User,
   ): Promise<CourseLecture> {
     return this.coursesService.createLecture(input, user.id);
-  }
-
-  @Roles(UserRole.CREATOR, UserRole.ADMIN)
-  @Mutation(() => MuxUploadResponse)
-  getMuxUploadUrl(): Promise<MuxUploadResponse> {
-    return this.coursesService.getMuxUploadUrl();
-  }
-
-  @Roles(UserRole.CREATOR, UserRole.ADMIN)
-  @Mutation(() => CourseLecture)
-  setLectureVideo(
-    @Args('lectureId') lectureId: string,
-    @Args('muxAssetId') muxAssetId: string,
-    @Args('muxPlaybackId') muxPlaybackId: string,
-    @Args('durationSeconds', { type: () => Int }) durationSeconds: number,
-    @CurrentUser() user: User,
-  ): Promise<CourseLecture> {
-    return this.coursesService.setLectureVideo(
-      lectureId,
-      muxAssetId,
-      muxPlaybackId,
-      durationSeconds,
-      user.id,
-    );
   }
 
   @Roles(UserRole.CREATOR, UserRole.ADMIN)

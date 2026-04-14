@@ -16,8 +16,9 @@ import * as crypto from 'crypto';
 
 import { CourseLecture } from '../courses/entities/course-lecture.entity';
 import { LiveSession, LiveSessionStatus } from '../live-sessions/entities/live-session.entity';
-import { Order, OrderStatus } from '../orders/entities/order.entity';
+import { Order } from '../orders/entities/order.entity';
 import { OrdersService } from '../orders/order.service';
+import { LiveSessionsService } from '../live-sessions/live-session.service';
 
 @Controller('webhooks')
 export class WebhooksController {
@@ -26,132 +27,221 @@ export class WebhooksController {
   constructor(
     private readonly config: ConfigService,
     private readonly ordersService: OrdersService,
+    private readonly liveSessionsService: LiveSessionsService,
 
     @InjectRepository(CourseLecture)
     private lectureRepo: Repository<CourseLecture>,
-
-    @InjectRepository(LiveSession)
-    private sessionRepo: Repository<LiveSession>,
 
     @InjectRepository(Order)
     private orderRepo: Repository<Order>,
   ) {}
 
-  // ─── Mux Webhook ─────────────────────────────────────────────────────────────
-  // POST /webhooks/mux
-  // Handles: video.asset.ready (lecture video ready) + video.live_stream.recording.ready
+  // ─── IVS Recording Webhook ────────────────────────────────────────────────────
+  // POST /webhooks/ivs
+  //
+  // IVS delivers recording events via Amazon EventBridge → an HTTP endpoint
+  // you configure in EventBridge targets (or directly via an SNS topic → HTTP).
+  //
+  // The event shape we care about:
+  //   {
+  //     "version": "0",
+  //     "source": "aws.ivs",
+  //     "detail-type": "IVS Recording State Change",
+  //     "detail": {
+  //       "recording_status": "Recording End",
+  //       "channel_name": "...",
+  //       "channel_arn": "arn:aws:ivs:...",
+  //       "recording_s3_bucket_name": "wonder-woman",
+  //       "recording_s3_key_prefix": "ivs/recordings/<channel>/<stream>/<date>/",
+  //       ...
+  //     }
+  //   }
+  //
+  // Security: EventBridge HTTP targets can add a shared-secret header.
+  // Set IVS_WEBHOOK_SECRET in env and pass it as X-IVS-Secret from EventBridge.
 
-  @Post('mux')
+  @Post('ivs')
   @HttpCode(HttpStatus.OK)
-  async handleMuxWebhook(
+  async handleIvsWebhook(
     @Req() req: any,
-    @Headers('mux-signature') signature: string,
+    @Headers('x-ivs-secret') secret: string,
     @Body() body: any,
   ) {
-    const webhookSecret = this.config.get<string>('MUX_WEBHOOK_SECRET');
-    if (webhookSecret) {
-      const rawBody: Buffer = req.rawBody ?? Buffer.from(JSON.stringify(body));
-      this.verifyMuxSignature(rawBody, signature, webhookSecret);
+    // Optional shared-secret verification
+    const expectedSecret = this.config.get<string>('IVS_WEBHOOK_SECRET');
+    if (expectedSecret && secret !== expectedSecret) {
+      throw new BadRequestException('Invalid IVS webhook secret');
     }
 
-    const eventType: string = body?.type;
-    const data = body?.data;
+    // EventBridge wraps the event; support both direct POST and SNS-wrapped
+    const event   = body?.Message ? JSON.parse(body.Message) : body;
+    const source  = event?.source;
+    const detail  = event?.detail;
+    const type    = event?.['detail-type'];
 
-    this.logger.log(`Mux webhook received: ${eventType}`);
+    this.logger.log(`IVS webhook received: ${type ?? 'unknown'}`);
 
-    switch (eventType) {
-      case 'video.asset.ready':
-        await this.handleVideoAssetReady(data);
-        break;
+    // ── SNS subscription confirmation (fired once when you first subscribe) ──
+    if (body?.Type === 'SubscriptionConfirmation') {
+      this.logger.log('SNS SubscriptionConfirmation — acknowledge and ignore');
+      return { received: true };
+    }
 
-      case 'video.live_stream.recording.ready':
-        await this.handleRecordingReady(data);
-        break;
+    if (source !== 'aws.ivs') {
+      this.logger.debug(`Non-IVS event source: ${source} — ignoring`);
+      return { received: true };
+    }
 
-      default:
-        this.logger.debug(`Unhandled Mux event: ${eventType}`);
+    if (type === 'IVS Recording State Change') {
+      await this.handleIvsRecordingStateChange(detail);
+    } else {
+      this.logger.debug(`Unhandled IVS event type: ${type}`);
     }
 
     return { received: true };
   }
 
-  private async handleVideoAssetReady(data: any): Promise<void> {
-    const uploadId: string = data?.upload_id;
-    const assetId: string = data?.id;
-    const duration: number = Math.round(data?.duration ?? 0);
-    const playbackId: string = data?.playback_ids?.[0]?.id;
+  private async handleIvsRecordingStateChange(detail: any): Promise<void> {
+    const status     = detail?.recording_status as string | undefined;
+    const channelArn = detail?.channel_arn as string | undefined;
+    const s3Bucket   = detail?.recording_s3_bucket_name as string | undefined;
+    const s3Key      = detail?.recording_s3_key_prefix as string | undefined;
 
-    if (!uploadId || !playbackId) {
-      this.logger.warn('Mux video.asset.ready missing uploadId or playbackId');
+    this.logger.log(
+      `IVS recording state: ${status} — channel: ${channelArn}`,
+    );
+
+    // We only care about "Recording End" — that's when the HLS playlist is ready
+    if (status !== 'Recording End') return;
+
+    if (!channelArn || !s3Bucket || !s3Key) {
+      this.logger.warn(
+        'IVS Recording End event missing channelArn / s3Bucket / s3Key',
+      );
       return;
     }
 
-    // Find the lecture that was waiting for this upload
-    const lecture = await this.lectureRepo.findOne({
-      where: { muxAssetId: uploadId },
-    });
+    // IVS writes the master playlist at: <s3KeyPrefix>media/hls/master.m3u8
+    const region = this.config.get<string>('AWS_REGION') ?? 'us-east-1';
+    const recordingUrl = `https://${s3Bucket}.s3.${region}.amazonaws.com/${s3Key}media/hls/master.m3u8`;
 
+    await this.liveSessionsService.setRecordingUrl(channelArn, recordingUrl);
+
+    this.logger.log(
+      `Live session recording URL set — channel: ${channelArn} → ${recordingUrl}`,
+    );
+  }
+
+  // ─── MediaConvert Webhook ─────────────────────────────────────────────────────
+  // POST /webhooks/mediaconvert
+  //
+  // EventBridge rule: source = "aws.mediaconvert", detail-type = "MediaConvert Job State Change"
+  // We look for status = "COMPLETE" and find the lecture by the job's userMetadata.lectureId.
+  //
+  // MediaConvert job UserMetadata must include:  { "lectureId": "<uuid>" }
+  // The output HLS manifest is at the S3 path you configure in the job template.
+
+  @Post('mediaconvert')
+  @HttpCode(HttpStatus.OK)
+  async handleMediaConvertWebhook(
+    @Req() req: any,
+    @Headers('x-mediaconvert-secret') secret: string,
+    @Body() body: any,
+  ) {
+    const expectedSecret = this.config.get<string>('MEDIACONVERT_WEBHOOK_SECRET');
+    if (expectedSecret && secret !== expectedSecret) {
+      throw new BadRequestException('Invalid MediaConvert webhook secret');
+    }
+
+    // Support both direct EventBridge POST and SNS-wrapped delivery
+    const event  = body?.Message ? JSON.parse(body.Message) : body;
+    const detail = event?.detail;
+
+    if (body?.Type === 'SubscriptionConfirmation') {
+      this.logger.log('SNS SubscriptionConfirmation (MediaConvert) — acknowledge');
+      return { received: true };
+    }
+
+    const status    = detail?.status as string | undefined;
+    const lectureId = detail?.userMetadata?.lectureId as string | undefined;
+
+    this.logger.log(`MediaConvert job state: ${status} — lectureId: ${lectureId}`);
+
+    if (status === 'COMPLETE') {
+      await this.handleMediaConvertComplete(detail, lectureId);
+    } else if (status === 'ERROR') {
+      this.logger.warn(
+        `MediaConvert job failed — lectureId: ${lectureId} — error: ${detail?.errorMessage}`,
+      );
+    }
+
+    return { received: true };
+  }
+
+  private async handleMediaConvertComplete(
+    detail: any,
+    lectureId: string | undefined,
+  ): Promise<void> {
+    if (!lectureId) {
+      this.logger.warn('MediaConvert COMPLETE event missing userMetadata.lectureId');
+      return;
+    }
+
+    const lecture = await this.lectureRepo.findOne({ where: { id: lectureId } });
     if (!lecture) {
-      this.logger.warn(`No lecture found for Mux upload: ${uploadId}`);
+      this.logger.warn(`No lecture found for lectureId: ${lectureId}`);
       return;
     }
 
-    lecture.muxAssetId = assetId;
-    lecture.muxPlaybackId = playbackId;
-    lecture.durationSeconds = duration;
+    // Extract the HLS manifest URL from the job output groups.
+    // MediaConvert puts the output in outputGroupDetails[].outputDetails[].outputFilePaths
+    const outputGroups: any[] = detail?.outputGroupDetails ?? [];
+    let playbackUrl: string | undefined;
+    let durationSeconds = 0;
+
+    for (const group of outputGroups) {
+      for (const output of group?.outputDetails ?? []) {
+        const paths: string[] = output?.outputFilePaths ?? [];
+        const hlsManifest = paths.find((p: string) => p.endsWith('.m3u8'));
+        if (hlsManifest) {
+          // Convert S3 URI (s3://bucket/key) to HTTPS URL
+          playbackUrl = hlsManifest.replace(
+            /^s3:\/\/([^/]+)\/(.+)$/,
+            (_, bucket, key) => {
+              const region = this.config.get<string>('AWS_REGION') ?? 'us-east-1';
+              return `https://${bucket}.s3.${region}.amazonaws.com/${key}`;
+            },
+          );
+          break;
+        }
+      }
+      if (playbackUrl) break;
+    }
+
+    // Duration is available on the input detail
+    if (detail?.inputDetails?.[0]?.video?.[0]?.durationInMs) {
+      durationSeconds = Math.round(detail.inputDetails[0].video[0].durationInMs / 1000);
+    }
+
+    if (!playbackUrl) {
+      this.logger.warn(
+        `MediaConvert COMPLETE for lecture ${lectureId} but no HLS manifest found in output`,
+      );
+      return;
+    }
+
+    lecture.playbackUrl = playbackUrl;
+    if (durationSeconds > 0) lecture.durationSeconds = durationSeconds;
     await this.lectureRepo.save(lecture);
 
-    this.logger.log(`Lecture ${lecture.id} video ready — playbackId: ${playbackId}`);
-  }
-
-  private async handleRecordingReady(data: any): Promise<void> {
-    const liveStreamId: string = data?.live_stream_id;
-    const assetId: string = data?.id;
-
-    if (!liveStreamId || !assetId) {
-      this.logger.warn('Mux recording.ready missing live_stream_id or asset id');
-      return;
-    }
-
-    const session = await this.sessionRepo.findOne({
-      where: { muxLiveStreamId: liveStreamId },
-    });
-
-    if (!session) {
-      this.logger.warn(`No live session found for Mux stream: ${liveStreamId}`);
-      return;
-    }
-
-    session.muxAssetId = assetId;
-    session.status = LiveSessionStatus.ENDED;
-    await this.sessionRepo.save(session);
-
-    this.logger.log(`Live session ${session.id} recording ready — assetId: ${assetId}`);
-  }
-
-  private verifyMuxSignature(rawBody: Buffer, signature: string, secret: string): void {
-    if (!signature) throw new BadRequestException('Missing Mux-Signature header');
-
-    // Mux signature format: "t=<timestamp>,v1=<hash>"
-    const parts = signature.split(',');
-    const timestamp = parts.find((p) => p.startsWith('t='))?.split('=')[1];
-    const v1 = parts.find((p) => p.startsWith('v1='))?.split('=')[1];
-
-    if (!timestamp || !v1) throw new BadRequestException('Invalid Mux-Signature format');
-
-    const payload = `${timestamp}.${rawBody.toString()}`;
-    const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex');
-
-    if (!crypto.timingSafeEqual(Buffer.from(v1), Buffer.from(expected))) {
-      throw new BadRequestException('Invalid Mux webhook signature');
-    }
+    this.logger.log(
+      `Lecture ${lectureId} transcoding complete — playbackUrl: ${playbackUrl}`,
+    );
   }
 
   // ─── Mollie Webhook ──────────────────────────────────────────────────────────
   // POST /webhooks/mollie
-  // Mollie sends the payment ID in the request body as `id`. We fetch the
-  // payment from Mollie, look up the order by paymentReference, and complete
-  // it if the payment is in `paid` status.
+  // Unchanged — Mollie sends the payment ID in the request body as `id`.
 
   @Post('mollie')
   @HttpCode(HttpStatus.OK)
@@ -164,9 +254,6 @@ export class WebhooksController {
       return { received: true };
     }
 
-    // Find the order by the stored Mollie payment id. confirmMolliePayment
-    // fetches the live payment status from Mollie and handles paid / failed
-    // / canceled / expired states (including idempotency for replays).
     const order = await this.orderRepo.findOne({
       where: { paymentReference: paymentId },
     });
