@@ -399,6 +399,7 @@ input LoginInput {
 }
 
 type LoginResponse {
+  accessToken: String!
   user: User!
 }
 

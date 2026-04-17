@@ -15,45 +15,29 @@ import { JwtAuthGuard } from './guards/auth.guard';
 import { CurrentUser } from './decorators/auth.decorators';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 
-// ─── Cookie config ────────────────────────────────────────────────────────────
-// Centralised here so it's consistent across all login mutations and easy
-// to change in one place when moving to production.
-
 const COOKIE_NAME = 'access_token';
 
 const cookieOptions = {
-  httpOnly: true,       // JS cannot read this cookie — blocks XSS token theft
-  secure: process.env.NODE_ENV === 'production',  // HTTPS only in production
-  sameSite: 'lax' as const, // 'lax' allows the cookie on top-level navigations
-                            // (e.g. clicking a link). Use 'strict' if you never
-                            // need cross-site requests.
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in milliseconds — matches JWT_EXPIRES_IN
-  path: '/',            // Cookie is sent on every request to the domain
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'none' as const, // ✅ changed from 'lax' to 'none' for cross-origin
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+  path: '/',
 };
-
-// ─── Login response type ──────────────────────────────────────────────────────
-// We no longer return the raw accessToken in the body.
-// The token lives only in the HttpOnly cookie.
-// We return the user object so the frontend can populate its auth context.
 
 @ObjectType()
 class LoginResponse {
   @Field(() => User)
   user!: User;
-}
 
-// ─── Resolver ─────────────────────────────────────────────────────────────────
+  @Field()
+  accessToken!: string; // ✅ added
+}
 
 @Resolver()
 export class AuthResolver {
   constructor(private readonly authService: AuthService) {}
 
-  // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-  // Pulls the Express Response object out of the GraphQL context so we can
-  // set/clear cookies. NestJS passes { req, res } into the context automatically
-  // because of context: ({ req }) => ({ req }) in app.module.ts — we need to
-  // also expose res. See the note in auth.module.ts about updating app.module.ts.
   private getRes(ctx: { res: Response }): Response {
     return ctx.res;
   }
@@ -82,7 +66,7 @@ export class AuthResolver {
   ): Promise<LoginResponse> {
     const { accessToken, user } = await this.authService.login(input, UserRole.USER);
     this.setAuthCookie(this.getRes(ctx), accessToken);
-    return { user };
+    return { user, accessToken }; // ✅ return token
   }
 
   // ─── Creator mutations ────────────────────────────────────────────────────────
@@ -101,7 +85,7 @@ export class AuthResolver {
   ): Promise<LoginResponse> {
     const { accessToken, user } = await this.authService.login(input, UserRole.CREATOR);
     this.setAuthCookie(this.getRes(ctx), accessToken);
-    return { user };
+    return { user, accessToken }; // ✅ return token
   }
 
   // ─── Admin mutations ──────────────────────────────────────────────────────────
@@ -120,7 +104,7 @@ export class AuthResolver {
   ): Promise<LoginResponse> {
     const { accessToken, user } = await this.authService.login(input, UserRole.ADMIN);
     this.setAuthCookie(this.getRes(ctx), accessToken);
-    return { user };
+    return { user, accessToken };
   }
 
   // ─── Logout ───────────────────────────────────────────────────────────────────
@@ -158,9 +142,6 @@ export class AuthResolver {
 
   // ─── Current user ─────────────────────────────────────────────────────────────
 
-  // The frontend calls this on every page load to check if the user is
-  // still logged in. The cookie is sent automatically by the browser.
-  // Returns null if no valid cookie exists (user is not logged in).
   @Query(() => User, { description: 'Get the currently authenticated user', nullable: true })
   @UseGuards(JwtAuthGuard)
   async me(@CurrentUser() user: User): Promise<User> {
