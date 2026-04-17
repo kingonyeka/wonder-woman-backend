@@ -38,9 +38,9 @@ async function bootstrap() {
   const port = process.env.PORT || 4000;
   await app.listen(port, '0.0.0.0');
 
-  console.log(`🚀 WWS API running on http://localhost:${port}`);
-  console.log(`📊 GraphQL playground: http://localhost:${port}/graphql`);
-  console.log(`❤️  Health check: http://localhost:${port}/health`);
+  console.log(`🚀 WWS API running on https://wonder-woman-backend.onrender.com`);
+  console.log(`📊 GraphQL playground: https://wonder-woman-backend.onrender.com/graphql`);
+  console.log(`❤️  Health check: https://wonder-woman-backend.onrender.com/health`);
 }
 
 bootstrap();
