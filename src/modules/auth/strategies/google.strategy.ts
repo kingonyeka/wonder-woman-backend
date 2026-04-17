@@ -22,10 +22,13 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     } as any);
   }
 
-  /**
-   * Called by Passport after Google redirects back.
-   * We extract what we need and return a plain object — not the raw Profile.
-   */
+  authenticate(req: any, options?: any) {
+    super.authenticate(req, {
+      ...options,
+      prompt: 'select_account', // ✅ forces account picker
+    });
+  }
+
   async validate(
     _accessToken: string,
     _refreshToken: string,

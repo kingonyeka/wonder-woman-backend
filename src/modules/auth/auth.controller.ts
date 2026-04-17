@@ -99,7 +99,7 @@ export class AuthController {
   //   }
   // }
 
-  @Get('google/callback')
+@Get('google/callback')
 @UseGuards(GoogleAuthGuard)
 async googleCallback(
   @Req() req: Request & { user: GoogleProfile },
@@ -124,15 +124,11 @@ async googleCallback(
 
     if (!user) throw new Error('Google auth returned no user');
 
-    // Set cookie (for browsers that allow it)
     this.setCookie(res, accessToken);
 
-    // Also pass token in URL (fallback for browsers that block cross-origin cookies)
-    const destination = user.role === UserRole.CREATOR
-      ? `${frontendUrl}/creator-dashboard?token=${accessToken}`
-      : `${frontendUrl}/dashboard?token=${accessToken}`;
-
-    return res.redirect(destination);
+    return res.redirect(
+      `${frontendUrl}/auth-callback?token=${accessToken}&role=${user.role}`,
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error';
     return res.redirect(
@@ -140,7 +136,6 @@ async googleCallback(
     );
   }
 }
-
   // ─── Email Verification ───────────────────────────────────────────────────────
 
   @Get('verify-email')
