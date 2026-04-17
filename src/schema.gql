@@ -139,7 +139,7 @@ type CourseLecture {
   durationSeconds: Int!
   id: ID!
   isPreview: Boolean!
-  muxPlaybackId: String
+  isProcessing: Boolean!
   order: Int!
   playbackUrl: String
   title: String!
@@ -353,9 +353,8 @@ type LiveSession {
   endedAt: DateTime
   host: User!
   id: ID!
-  muxAssetId: String
-  muxPlaybackId: String
   playbackUrl: String
+  recordingUrl: String
   resources: [LiveSessionResource!]
   scheduledAt: DateTime!
   startedAt: DateTime
@@ -460,7 +459,6 @@ type Mutation {
 
   """Send a password reset email"""
   forgotPassword(input: ForgotPasswordInput!): MessageResponse!
-  getMuxUploadUrl: MuxUploadResponse!
   goLive(sessionId: String!): LiveSession!
   initiateCheckout(input: CheckoutInput!): CheckoutResult!
   likePost(postId: String!): MessageResponse!
@@ -487,7 +485,6 @@ type Mutation {
   """Reset password using token from email"""
   resetPassword(input: ResetPasswordInput!): MessageResponse!
   savePost(postId: String!): MessageResponse!
-  setLectureVideo(durationSeconds: Int!, lectureId: String!, muxAssetId: String!, muxPlaybackId: String!): CourseLecture!
   submitReview(comment: String, courseId: String!, rating: Int!): CourseReview!
   submitTicket(input: SubmitTicketInput!): SupportTicket!
   unfollowCreator(creatorId: String!): MessageResponse!
@@ -510,11 +507,6 @@ type Mutation {
 
   """Register a new student account"""
   userRegister(input: RegisterInput!): MessageResponse!
-}
-
-type MuxUploadResponse {
-  uploadId: String!
-  uploadUrl: String!
 }
 
 type Notification {
@@ -786,6 +778,7 @@ enum ResourceType {
 }
 
 type StreamKeyResponse {
+  ingestEndpoint: String
   sessionId: String!
   streamKey: String!
 }

@@ -29,14 +29,14 @@ export class AuthController {
   private readonly COOKIE_NAME = 'access_token';
 
   private setCookie(res: Response, token: string): void {
-    res.cookie(this.COOKIE_NAME, token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-      path: '/',
-    });
-  }
+  res.cookie(this.COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: true,                                         
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+    path: '/',
+  });
+}
 
   // ─── Google OAuth — Step 1 ───────────────────────────────────────────────────
   // Frontend redirects to this URL → Passport redirects to Google.
@@ -54,50 +54,92 @@ export class AuthController {
   // We find-or-create the user, set an httpOnly cookie, and redirect cleanly
   // to /dashboard — NO token ever appears in the URL bar.
 
+  // @Get('google/callback')
+  // @UseGuards(GoogleAuthGuard)
+  // async googleCallback(
+  //   @Req() req: Request & { user: GoogleProfile },
+  //   @Query('state') state: string,
+  //   @Res() res: Response,
+  // ) {
+  //   const frontendUrl = this.config.get<string>('FRONTEND_URL');
+
+  //   // Parse role from OAuth state (passed as ?role=user or ?role=creator)
+  //   let role: UserRole = UserRole.USER;
+  //   try {
+  //     const parsed = JSON.parse(decodeURIComponent(state || '{}'));
+  //     if (parsed.role === 'creator') role = UserRole.CREATOR;
+  //   } catch {
+  //     // state is optional — default to USER
+  //   }
+
+  //   try {
+  //     const { accessToken, user } = await this.authService.handleGoogleAuth(
+  //       req.user,
+  //       role,
+  //     );
+
+  //     if (!user) throw new Error('Google auth returned no user');
+
+  //     // Set the token in an httpOnly cookie — identical to what the GraphQL
+  //     // login mutations do. The token NEVER appears in the URL bar.
+  //     this.setCookie(res, accessToken);
+
+  //     // Redirect to the right dashboard based on role.
+  //     // The FE middleware and auth context will pick up the cookie automatically.
+  //     const destination = user.role === UserRole.CREATOR
+  //       ? `${frontendUrl}/creator-dashboard`
+  //       : `${frontendUrl}/dashboard`;
+
+  //     return res.redirect(destination);
+  //   } catch (err) {
+  //     const message = err instanceof Error ? err.message : 'Unknown error';
+  //     return res.redirect(
+  //       `${frontendUrl}/login?error=${encodeURIComponent(message)}`,
+  //     );
+  //   }
+  // }
+
   @Get('google/callback')
-  @UseGuards(GoogleAuthGuard)
-  async googleCallback(
-    @Req() req: Request & { user: GoogleProfile },
-    @Query('state') state: string,
-    @Res() res: Response,
-  ) {
-    const frontendUrl = this.config.get<string>('FRONTEND_URL');
+@UseGuards(GoogleAuthGuard)
+async googleCallback(
+  @Req() req: Request & { user: GoogleProfile },
+  @Query('state') state: string,
+  @Res() res: Response,
+) {
+  const frontendUrl = this.config.get<string>('FRONTEND_URL');
 
-    // Parse role from OAuth state (passed as ?role=user or ?role=creator)
-    let role: UserRole = UserRole.USER;
-    try {
-      const parsed = JSON.parse(decodeURIComponent(state || '{}'));
-      if (parsed.role === 'creator') role = UserRole.CREATOR;
-    } catch {
-      // state is optional — default to USER
-    }
-
-    try {
-      const { accessToken, user } = await this.authService.handleGoogleAuth(
-        req.user,
-        role,
-      );
-
-      if (!user) throw new Error('Google auth returned no user');
-
-      // Set the token in an httpOnly cookie — identical to what the GraphQL
-      // login mutations do. The token NEVER appears in the URL bar.
-      this.setCookie(res, accessToken);
-
-      // Redirect to the right dashboard based on role.
-      // The FE middleware and auth context will pick up the cookie automatically.
-      const destination = user.role === UserRole.CREATOR
-        ? `${frontendUrl}/creator-dashboard`
-        : `${frontendUrl}/dashboard`;
-
-      return res.redirect(destination);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unknown error';
-      return res.redirect(
-        `${frontendUrl}/login?error=${encodeURIComponent(message)}`,
-      );
-    }
+  let role: UserRole = UserRole.USER;
+  try {
+    const parsed = JSON.parse(decodeURIComponent(state || '{}'));
+    if (parsed.role === 'creator') role = UserRole.CREATOR;
+  } catch {
+    // default to USER
   }
+
+  try {
+    const { accessToken, user } = await this.authService.handleGoogleAuth(
+      req.user,
+      role,
+    );
+
+    if (!user) throw new Error('Google auth returned no user');
+
+    // Set cookie (for browsers that allow it)
+    this.setCookie(res, accessToken);
+
+    // Also pass token in URL (fallback for browsers that block cross-origin cookies)
+    const destination = user.role === UserRole.CREATOR
+      ? `${frontendUrl}/creator-dashboard?token=${accessToken}`
+      : `${frontendUrl}/dashboard?token=${accessToken}`;
+
+    return res.redirect(destination);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    return res.redirect(
+      `${frontendUrl}/login?error=${encodeURIComponent(message)}`,
+    );
+  }
+}
 
   // ─── Email Verification ───────────────────────────────────────────────────────
 
