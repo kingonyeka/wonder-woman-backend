@@ -30,6 +30,8 @@ import { MediaConvertService } from '../../infrastructure/mediaconvert/mediaconv
 import { S3Service } from '../../infrastructure/s3/s3.service';
 import { EnrollmentMail } from '../../infrastructure/mail/templates/enrollment.mail';
 import { CertificateMail } from '../../infrastructure/mail/templates/certificate.mail';
+import { NotificationService } from '../notifications/notification.service';
+import { NotificationType } from '../notifications/entities/notification.entity';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 
 @Injectable()
@@ -63,6 +65,7 @@ export class CoursesService {
     private s3Service: S3Service,
     private enrollmentMail: EnrollmentMail,
     private certificateMail: CertificateMail,
+    private notificationService: NotificationService,
   ) {}
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -441,6 +444,17 @@ export class CoursesService {
       )
       .catch(() => null);
 
+    // In-app notification for the free enrollment
+    this.notificationService
+      .create(
+        user.id,
+        NotificationType.ENROLLMENT,
+        `Enrolled in ${course.title}`,
+        `You now have access to "${course.title}". Start watching anytime.`,
+        { courseId, courseSlug: course.slug },
+      )
+      .catch(() => null);
+
     return { success: true, message: 'You are now enrolled in this course' };
   }
 
@@ -607,6 +621,17 @@ export class CoursesService {
           certificateUrl,
         );
       }
+
+      // In-app certificate notification
+      this.notificationService
+        .create(
+          userId,
+          NotificationType.CERTIFICATE,
+          'Certificate earned!',
+          `Congratulations — you completed "${course.title}". Your certificate is ready.`,
+          { courseId, certificateUrl },
+        )
+        .catch(() => null);
     }
   }
 

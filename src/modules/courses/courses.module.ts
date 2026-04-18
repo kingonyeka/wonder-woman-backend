@@ -19,6 +19,7 @@ import { MailModule } from '../../infrastructure/mail/mail.module';
 import { MediaConvertModule } from '../../infrastructure/mediaconvert/mediaconvert.module';
 import { S3Module } from '../../infrastructure/s3/s3.module';
 import { AuthModule } from '../auth/auth.module';
+import { NotificationSettingsModule } from '../notifications/notification.settings.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { AuthModule } from '../auth/auth.module';
     S3Module,
     AuthModule,
     MailModule,
+    NotificationSettingsModule,
   ],
   providers: [CoursesService, CoursesResolver],
   controllers: [CoursesController],

@@ -26,6 +26,8 @@ import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { User } from '../users/entities/user.entity';
 import { PurchaseReceiptMail } from '../../infrastructure/mail/templates/purchase-receipt.mail';
 import { EnrollmentMail } from '../../infrastructure/mail/templates/enrollment.mail';
+import { NotificationService } from '../notifications/notification.service';
+import { NotificationType } from '../notifications/entities/notification.entity';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 
 const TAX_RATE = 0.08; // 8% estimated tax (Image 6)
@@ -56,6 +58,7 @@ export class OrdersService {
     private config: ConfigService,
     private purchaseReceiptMail: PurchaseReceiptMail,
     private enrollmentMail: EnrollmentMail,
+    private notificationService: NotificationService,
   ) {
     this.mollieClient = createMollieClient({
       apiKey: this.config.get<string>('MOLLIE_API_KEY') ?? '',
@@ -352,6 +355,17 @@ export class OrdersService {
             item.course.durationLabel,
           )
           .catch(() => null);
+
+        // In-app notification per course enrolled
+        this.notificationService
+          .create(
+            order.userId,
+            NotificationType.ENROLLMENT,
+            `Enrolled in ${item.course.title}`,
+            `You now have access to "${item.course.title}". Start watching anytime.`,
+            { courseId: item.courseId, courseSlug: item.course.slug, orderId: order.id },
+          )
+          .catch(() => null);
       }
     }
 
@@ -366,6 +380,18 @@ export class OrdersService {
       order.user.profile?.firstName || '',
       order,
     );
+
+    // Overall purchase-complete notification
+    const itemCount = order.items?.length ?? 0;
+    this.notificationService
+      .create(
+        order.userId,
+        NotificationType.ORDER_COMPLETE,
+        'Purchase confirmed',
+        `Your order ${order.orderNumber} is confirmed. ${itemCount} ${itemCount === 1 ? 'course' : 'courses'} added to your library.`,
+        { orderId: order.id, orderNumber: order.orderNumber },
+      )
+      .catch(() => null);
 
     return saved;
   }

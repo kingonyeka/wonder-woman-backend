@@ -24,6 +24,8 @@ import { User, UserRole } from '../users/entities/user.entity';
 import { IvsService } from '../../infrastructure/ivs/ivs.service';
 import { S3Service } from '../../infrastructure/s3/s3.service';
 import { LiveSessionMail } from '../../infrastructure/mail/templates/live-session.mail';
+import { NotificationService } from '../notifications/notification.service';
+import { NotificationType } from '../notifications/entities/notification.entity';
 import { MessageResponse } from '../../common/dto/message-response.dto';
 import { LiveSessionResource, ResourceType } from './entities/live-session-resource.entity';
 import { LiveSessionAttendee } from './entities/live-session-attendee.entity';
@@ -43,6 +45,7 @@ export class LiveSessionsService {
     private ivsService: IvsService,
     private s3Service: S3Service,
     private liveSessionMail: LiveSessionMail,
+    private notificationService: NotificationService,
   ) {}
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -295,6 +298,17 @@ export class LiveSessionsService {
         session.title,
         sessionUrl,
       );
+
+      // In-app notification — fires even if email fails
+      this.notificationService
+        .create(
+          attendee.userId,
+          NotificationType.SESSION_START,
+          "We're live!",
+          `"${session.title}" is now live. Join now.`,
+          { sessionId: session.id },
+        )
+        .catch(() => null);
     }
 
     return saved;

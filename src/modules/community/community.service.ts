@@ -1,6 +1,4 @@
-import {
-  Injectable, NotFoundException, ForbiddenException, ConflictException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -15,6 +13,7 @@ import {
 } from './dto/community.dto';
 
 import { User } from '../users/entities/user.entity';
+import { UserProfile } from '../users/entities/user-profile.entity';
 import { S3Service } from '../../infrastructure/s3/s3.service';
 import { NotificationService } from '../notifications/notification.service';
 import { NotificationType } from '../notifications/entities/notification.entity';
@@ -37,6 +36,9 @@ export class CommunityService {
 
     @InjectRepository(SavedPost)
     private savedPostRepo: Repository<SavedPost>,
+
+    @InjectRepository(UserProfile)
+    private profileRepo: Repository<UserProfile>,
 
     private s3Service: S3Service,
     private notificationService: NotificationService,
@@ -146,7 +148,10 @@ export class CommunityService {
   // ─── Likes ────────────────────────────────────────────────────────────────────
 
   async likePost(postId: string, userId: string): Promise<MessageResponse> {
-    const post = await this.postRepo.findOne({ where: { id: postId } });
+    const post = await this.postRepo.findOne({
+      where: { id: postId },
+      relations: ['author'],
+    });
     if (!post) throw new NotFoundException('Post not found');
 
     const existing = await this.likeRepo.findOne({ where: { postId, userId } });
@@ -154,6 +159,23 @@ export class CommunityService {
 
     await this.likeRepo.save(this.likeRepo.create({ postId, userId }));
     await this.postRepo.increment({ id: postId }, 'likeCount', 1);
+
+    // Notify the post's author (unless self-like)
+    if (post.authorId !== userId) {
+      const actor = await this.profileRepo.findOne({ where: { user: { id: userId } } });
+      const actorName = actor?.firstName
+        ? `${actor.firstName} ${actor.lastName ?? ''}`.trim()
+        : 'Someone';
+      await this.notificationService
+        .create(
+          post.authorId,
+          NotificationType.COMMUNITY_MENTION,
+          'New like on your post',
+          `${actorName} liked your post.`,
+          { postId, actorId: userId },
+        )
+        .catch(() => null);
+    }
 
     return { success: true, message: 'Post liked' };
   }
@@ -176,7 +198,10 @@ export class CommunityService {
   // ─── Comments ─────────────────────────────────────────────────────────────────
 
   async addComment(input: AddCommentInput, author: User): Promise<PostComment> {
-    const post = await this.postRepo.findOne({ where: { id: input.postId } });
+    const post = await this.postRepo.findOne({
+      where: { id: input.postId },
+      relations: ['author'],
+    });
     if (!post) throw new NotFoundException('Post not found');
 
     const comment = await this.commentRepo.save(
@@ -185,7 +210,23 @@ export class CommunityService {
 
     await this.postRepo.increment({ id: input.postId }, 'commentCount', 1);
 
-    // Notify @mentions in the comment
+    // Notify the post's author about the new comment (unless self-comment)
+    if (post.authorId !== author.id) {
+      const actorName = author.profile?.firstName
+        ? `${author.profile.firstName} ${author.profile.lastName ?? ''}`.trim()
+        : 'Someone';
+      await this.notificationService
+        .create(
+          post.authorId,
+          NotificationType.COMMUNITY_MENTION,
+          'New comment on your post',
+          `${actorName} commented on your post.`,
+          { postId: post.id, commentId: comment.id, actorId: author.id },
+        )
+        .catch(() => null);
+    }
+
+    // Notify @mentions in the comment body — separate from the author notify above
     await this.notifyMentions(input.body, author, post.id);
 
     return comment;
@@ -222,6 +263,22 @@ export class CommunityService {
     if (existing) throw new ConflictException('Already following');
 
     await this.followRepo.save(this.followRepo.create({ followerId, followingId }));
+
+    // Notify the followed user
+    const actor = await this.profileRepo.findOne({ where: { user: { id: followerId } } });
+    const actorName = actor?.firstName
+      ? `${actor.firstName} ${actor.lastName ?? ''}`.trim()
+      : 'Someone';
+    await this.notificationService
+      .create(
+        followingId,
+        NotificationType.COMMUNITY_MENTION,
+        'New follower',
+        `${actorName} started following you.`,
+        { followerId },
+      )
+      .catch(() => null);
+
     return { success: true, message: 'Now following' };
   }
 
@@ -293,27 +350,40 @@ export class CommunityService {
   }
 
   // ─── @mention parsing ─────────────────────────────────────────────────────────
-
+  //
+  // Resolves @firstname tokens to actual user IDs via UserProfile.firstName.
+  // Simplified — a production app would use a dedicated @handle column.
+  // Notifies the mentioned user (not the post author — that was the previous bug).
+  // Never notifies the actor about their own mention.
   private async notifyMentions(body: string, actor: User, postId: string): Promise<void> {
     const mentions = body.match(/@(\w+)/g);
     if (!mentions) return;
 
-    const usernames = [...new Set(mentions.map((m) => m.slice(1)))];
+    const handles = [...new Set(mentions.map((m) => m.slice(1).toLowerCase()))];
+    const actorName = actor.profile?.firstName
+      ? `${actor.profile.firstName} ${actor.profile.lastName ?? ''}`.trim()
+      : 'Someone';
 
-    for (const username of usernames) {
-      // Try to find the mentioned user by profile firstName (simplified — a real app would use @handle)
-      const post = await this.postRepo.findOne({ where: { id: postId } });
-      if (post && post.authorId !== actor.id) {
-        await this.notificationService
-          .create(
-            post.authorId,
-            NotificationType.COMMUNITY_MENTION,
-            'You were mentioned',
-            `${actor.profile?.firstName || 'Someone'} mentioned you in a post`,
-            { postId },
-          )
-          .catch(() => null);
-      }
+    for (const handle of handles) {
+      // Look up the user by case-insensitive firstName match.
+      // Join the owning User so we can read its id.
+      const profile = await this.profileRepo
+        .createQueryBuilder('profile')
+        .leftJoinAndSelect('profile.user', 'user')
+        .where('LOWER(profile.firstName) = :handle', { handle })
+        .getOne();
+
+      if (!profile?.user || profile.user.id === actor.id) continue;
+
+      await this.notificationService
+        .create(
+          profile.user.id,
+          NotificationType.COMMUNITY_MENTION,
+          'You were mentioned',
+          `${actorName} mentioned you in a post.`,
+          { postId, actorId: actor.id },
+        )
+        .catch(() => null);
     }
   }
 }

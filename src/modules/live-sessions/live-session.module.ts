@@ -14,6 +14,7 @@ import { IvsModule } from '../../infrastructure/ivs/ivs.module';
 import { MailModule } from '../../infrastructure/mail/mail.module';
 import { AuthModule } from '../auth/auth.module';
 import { S3Module } from '../../infrastructure/s3/s3.module';
+import { NotificationSettingsModule } from '../notifications/notification.settings.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { S3Module } from '../../infrastructure/s3/s3.module';
     MailModule,
     AuthModule,
     S3Module,
+    NotificationSettingsModule,
   ],
   providers: [LiveSessionsService, LiveSessionsResolver],
   controllers: [LiveSessionController],

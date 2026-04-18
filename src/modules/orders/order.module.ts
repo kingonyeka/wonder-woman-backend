@@ -12,6 +12,7 @@ import { Course } from '../courses/entities/course.entity';
 import { CourseEnrollment } from '../courses/entities/course-enrollment.entity';
 import { MailModule } from '../../infrastructure/mail/mail.module';
 import { AuthModule } from '../auth/auth.module';
+import { NotificationSettingsModule } from '../notifications/notification.settings.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { AuthModule } from '../auth/auth.module';
     ]),
     MailModule,
     AuthModule,
+    NotificationSettingsModule,
   ],
   providers: [OrdersService, OrdersResolver],
   exports: [OrdersService],
