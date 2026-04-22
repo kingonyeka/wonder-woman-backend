@@ -1,3 +1,4 @@
+
 import {
   Controller,
   Get,
@@ -23,120 +24,73 @@ export class AuthController {
     private readonly config: ConfigService,
   ) {}
 
-  // ─── Cookie config ────────────────────────────────────────────────────────────
-  // Must match the cookie name the JWT strategy reads and the middleware checks.
-
   private readonly COOKIE_NAME = 'access_token';
 
   private setCookie(res: Response, token: string): void {
-  res.cookie(this.COOKIE_NAME, token, {
-    httpOnly: true,
-    secure: true,                                         
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-    path: '/',
-  });
-}
-
-  // ─── Google OAuth — Step 1 ───────────────────────────────────────────────────
-  // Frontend redirects to this URL → Passport redirects to Google.
-  // Pass ?role=user (default) or ?role=creator so we know which account type
-  // to create after the callback.
+    res.cookie(this.COOKIE_NAME, token, {
+      httpOnly: true,
+      secure: true,
+      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: '/',
+    });
+  }
 
   @Get('google')
   @UseGuards(GoogleAuthGuard)
-  googleAuth() {
-    // Passport handles the redirect — this body never executes
+  googleAuth() {}
+
+  @Get('google/callback')
+  @UseGuards(GoogleAuthGuard)
+  async googleCallback(
+    @Req() req: Request & { user: GoogleProfile },
+    @Query('state') state: string,
+    @Res() res: Response,
+  ) {
+    const frontendUrl = this.config.get<string>('FRONTEND_URL');
+
+    let role: UserRole = UserRole.USER;
+    let platform: 'web' | 'mobile' = 'web';
+
+    try {
+      const parsed = JSON.parse(decodeURIComponent(state || '{}'));
+      if (parsed.role === 'creator') role = UserRole.CREATOR;
+      if (parsed.platform === 'mobile') platform = 'mobile';
+    } catch {
+      // state is optional
+    }
+
+    try {
+      const { accessToken, user } = await this.authService.handleGoogleAuth(
+        req.user,
+        role,
+      );
+
+      if (!user) throw new Error('Google auth returned no user');
+
+      if (platform === 'mobile') {
+        return res.redirect(
+          `wonder-woman-app://auth/google-callback#access_token=${accessToken}&role=${user.role}`,
+        );
+      }
+
+      this.setCookie(res, accessToken);
+      return res.redirect(
+        `${frontendUrl}/auth-callback?token=${accessToken}&role=${user.role}`,
+      );
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+
+      if (platform === 'mobile') {
+        return res.redirect(
+          `wonder-woman-app://auth/google-callback#error=${encodeURIComponent(message)}`,
+        );
+      }
+      return res.redirect(
+        `${frontendUrl}/login?error=${encodeURIComponent(message)}`,
+      );
+    }
   }
-
-  // ─── Google OAuth — Step 2 ───────────────────────────────────────────────────
-  // Google redirects back here with the auth code.
-  // We find-or-create the user, set an httpOnly cookie, and redirect cleanly
-  // to /dashboard — NO token ever appears in the URL bar.
-
-  // @Get('google/callback')
-  // @UseGuards(GoogleAuthGuard)
-  // async googleCallback(
-  //   @Req() req: Request & { user: GoogleProfile },
-  //   @Query('state') state: string,
-  //   @Res() res: Response,
-  // ) {
-  //   const frontendUrl = this.config.get<string>('FRONTEND_URL');
-
-  //   // Parse role from OAuth state (passed as ?role=user or ?role=creator)
-  //   let role: UserRole = UserRole.USER;
-  //   try {
-  //     const parsed = JSON.parse(decodeURIComponent(state || '{}'));
-  //     if (parsed.role === 'creator') role = UserRole.CREATOR;
-  //   } catch {
-  //     // state is optional — default to USER
-  //   }
-
-  //   try {
-  //     const { accessToken, user } = await this.authService.handleGoogleAuth(
-  //       req.user,
-  //       role,
-  //     );
-
-  //     if (!user) throw new Error('Google auth returned no user');
-
-  //     // Set the token in an httpOnly cookie — identical to what the GraphQL
-  //     // login mutations do. The token NEVER appears in the URL bar.
-  //     this.setCookie(res, accessToken);
-
-  //     // Redirect to the right dashboard based on role.
-  //     // The FE middleware and auth context will pick up the cookie automatically.
-  //     const destination = user.role === UserRole.CREATOR
-  //       ? `${frontendUrl}/creator-dashboard`
-  //       : `${frontendUrl}/dashboard`;
-
-  //     return res.redirect(destination);
-  //   } catch (err) {
-  //     const message = err instanceof Error ? err.message : 'Unknown error';
-  //     return res.redirect(
-  //       `${frontendUrl}/login?error=${encodeURIComponent(message)}`,
-  //     );
-  //   }
-  // }
-
-@Get('google/callback')
-@UseGuards(GoogleAuthGuard)
-async googleCallback(
-  @Req() req: Request & { user: GoogleProfile },
-  @Query('state') state: string,
-  @Res() res: Response,
-) {
-  const frontendUrl = this.config.get<string>('FRONTEND_URL');
-
-  let role: UserRole = UserRole.USER;
-  try {
-    const parsed = JSON.parse(decodeURIComponent(state || '{}'));
-    if (parsed.role === 'creator') role = UserRole.CREATOR;
-  } catch {
-    // default to USER
-  }
-
-  try {
-    const { accessToken, user } = await this.authService.handleGoogleAuth(
-      req.user,
-      role,
-    );
-
-    if (!user) throw new Error('Google auth returned no user');
-
-    this.setCookie(res, accessToken);
-
-    return res.redirect(
-      `${frontendUrl}/auth-callback?token=${accessToken}&role=${user.role}`,
-    );
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown error';
-    return res.redirect(
-      `${frontendUrl}/login?error=${encodeURIComponent(message)}`,
-    );
-  }
-}
-  // ─── Email Verification ───────────────────────────────────────────────────────
 
   @Get('verify-email')
   @HttpCode(HttpStatus.FOUND)
@@ -157,8 +111,6 @@ async googleCallback(
       );
     }
   }
-
-  // ─── Health ───────────────────────────────────────────────────────────────────
 
   @Get('ping')
   ping() {

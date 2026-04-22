@@ -1,3 +1,4 @@
+
 import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { Strategy, VerifyCallback, Profile } from 'passport-google-oauth20';
@@ -25,7 +26,8 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
   authenticate(req: any, options?: any) {
     super.authenticate(req, {
       ...options,
-      prompt: 'select_account', // ✅ forces account picker
+      prompt: 'select_account',
+      state: req.query?.state,
     });
   }
 
