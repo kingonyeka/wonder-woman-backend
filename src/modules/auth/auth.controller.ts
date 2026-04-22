@@ -1,4 +1,3 @@
-
 import {
   Controller,
   Get,
@@ -11,10 +10,11 @@ import {
 } from '@nestjs/common';
 import type { Response, Request } from 'express';
 import { ConfigService } from '@nestjs/config';
-import { AuthService } from './auth.service';
+import { JwtService } from '@nestjs/jwt';
 
-import { GoogleAuthGuard } from './guards/auth.guard';
-import { UserRole } from '../users/entities/user.entity';
+import { AuthService } from './auth.service';
+import { GoogleAuthGuard, JwtAuthGuard } from './guards/auth.guard';
+import { User, UserRole } from '../users/entities/user.entity';
 import { GoogleProfile } from './strategies/google.strategy';
 
 @Controller('auth')
@@ -22,7 +22,10 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly config: ConfigService,
+    private readonly jwtService: JwtService,
   ) {}
+
+  // ─── Cookie config ────────────────────────────────────────────────────────────
 
   private readonly COOKIE_NAME = 'access_token';
 
@@ -36,9 +39,15 @@ export class AuthController {
     });
   }
 
+  // ─── Google OAuth — Step 1 ───────────────────────────────────────────────────
+
   @Get('google')
   @UseGuards(GoogleAuthGuard)
-  googleAuth() {}
+  googleAuth() {
+    // Passport handles the redirect
+  }
+
+  // ─── Google OAuth — Step 2 ───────────────────────────────────────────────────
 
   @Get('google/callback')
   @UseGuards(GoogleAuthGuard)
@@ -75,6 +84,9 @@ export class AuthController {
       }
 
       this.setCookie(res, accessToken);
+
+      // NOTE: still passing token in URL for now — tracked as C-03 in the audit.
+      // Cookie is already set, so FE can drop the token from the URL in a follow-up PR.
       return res.redirect(
         `${frontendUrl}/auth-callback?token=${accessToken}&role=${user.role}`,
       );
@@ -92,12 +104,16 @@ export class AuthController {
     }
   }
 
+  // ─── Email Verification ───────────────────────────────────────────────────────
+
   @Get('verify-email')
   @HttpCode(HttpStatus.FOUND)
   async verifyEmail(@Query('token') token: string, @Res() res: Response) {
     if (!token) {
       const frontendUrl = this.config.get<string>('FRONTEND_URL');
-      return res.redirect(`${frontendUrl}/login?error=Missing+verification+token`);
+      return res.redirect(
+        `${frontendUrl}/login?error=Missing+verification+token`,
+      );
     }
 
     try {
@@ -111,6 +127,36 @@ export class AuthController {
       );
     }
   }
+
+  // ─── Socket Token ─────────────────────────────────────────────────────────────
+  // Mints a short-lived JWT the frontend hands to the Socket.IO server during
+  // its handshake. The real access_token is httpOnly and cannot be read by
+  // socket.io-client, so we ask for this scoped token over a normal fetch
+  // (which sends the httpOnly cookie) and use it only for the socket connection.
+  //
+  // The `type: 'socket'` claim lets the gateway reject tokens that weren't
+  // minted here (e.g. a leaked regular access token).
+
+  @Get('socket-token')
+  @UseGuards(JwtAuthGuard)
+  getSocketToken(@Req() req: Request) {
+    const user = req.user as User;
+
+    const token = this.jwtService.sign(
+      {
+        sub: user.id,
+        email: user.email,
+        role: user.role,
+        tokenVersion: user.tokenVersion,
+        type: 'socket',
+      },
+      { expiresIn: '2h' },
+    );
+
+    return { token, expiresIn: 2 * 60 * 60 };
+  }
+
+  // ─── Health ───────────────────────────────────────────────────────────────────
 
   @Get('ping')
   ping() {

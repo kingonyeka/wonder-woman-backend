@@ -1,9 +1,9 @@
 import { Resolver, Query, Args, Int, ObjectType, Field } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
-import { ChatMessage } from './entities/chat-message.entity';
+import { ChatMessage, ChatMessageType } from './entities/chat-message.entity';
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 
@@ -24,6 +24,9 @@ export class ChatResolver {
     private messageRepo: Repository<ChatMessage>,
   ) {}
 
+  // Reactions are ephemeral (broadcast-only since Phase 2) so they are
+  // excluded from history. Existing REACTION rows from before the change
+  // stay in the DB but are never returned.
   @Query(() => PaginatedChatMessages, { name: 'chatHistory' })
   async getChatHistory(
     @Args('sessionId') sessionId: string,
@@ -32,7 +35,10 @@ export class ChatResolver {
   ): Promise<PaginatedChatMessages> {
     const skip = (page - 1) * limit;
     const [messages, total] = await this.messageRepo.findAndCount({
-      where: { sessionId },
+      where: {
+        sessionId,
+        type: In([ChatMessageType.TEXT, ChatMessageType.SYSTEM]),
+      },
       order: { createdAt: 'DESC' },
       skip,
       take: limit,
