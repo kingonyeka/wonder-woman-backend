@@ -12,7 +12,13 @@ export default registerAs('database', () => ({
 
   synchronize: process.env.NODE_ENV !== 'production',
 
-  logging: process.env.NODE_ENV === 'development',
+  logging:
+    process.env.NODE_ENV === 'development'
+      ? process.env.TYPEORM_VERBOSE === '1'
+        ? 'all'
+        : ['error', 'warn', 'schema']
+      : ['error'],
+  maxQueryExecutionTime: 1000, // any query >1s gets logged as a warning
 
   entities: [join(__dirname, '../../**/*.entity.js')],
 }));
