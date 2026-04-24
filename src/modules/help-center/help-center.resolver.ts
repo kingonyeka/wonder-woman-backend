@@ -6,10 +6,12 @@ import { Faq } from './entities/faq.entity';
 import { FaqCategory } from './entities/faq-category.entity';
 import { SupportTicket, TicketStatus } from './entities/support-ticket.entity';
 import { HelpVideo } from './entities/help-video.entity';
+import { HelpArticle } from './entities/help-article.entity';
 import {
   SubmitTicketInput, ReplyToTicketInput,
   CreateFaqInput, CreateFaqCategoryInput,
   PaginatedTicketsResponse,
+  CreateHelpArticleInput, MarkArticleHelpfulInput, PopularSearchTag,
 } from './dto/help-center.dto';
 
 import { JwtAuthGuard } from '../auth/guards/auth.guard';
@@ -33,8 +35,11 @@ export class HelpCenterResolver {
   }
 
   @Query(() => [Faq], { name: 'searchFaqs' })
-  searchFaqs(@Args('query') query: string): Promise<Faq[]> {
-    return this.helpCenterService.searchFaqs(query);
+  searchFaqs(
+    @Args('query') query: string,
+    @CurrentUser() user: User,
+  ): Promise<Faq[]> {
+    return this.helpCenterService.searchFaqs(query, user?.id);
   }
 
   @Query(() => [FaqCategory], { name: 'faqCategories' })
@@ -144,5 +149,50 @@ export class HelpCenterResolver {
   @Mutation(() => MessageResponse)
   deleteHelpVideo(@Args('videoId') videoId: string): Promise<MessageResponse> {
     return this.helpCenterService.deleteHelpVideo(videoId);
+  }
+
+  // ─── Help Articles ───────────────────────────────────────────────────────────
+
+  @Query(() => HelpArticle, { name: 'helpArticle' })
+  getHelpArticle(@Args('slug') slug: string): Promise<HelpArticle> {
+    return this.helpCenterService.getHelpArticle(slug);
+  }
+
+  @Query(() => [HelpArticle], { name: 'helpArticles' })
+  getHelpArticles(
+    @Args('categoryId', { nullable: true }) categoryId?: string,
+  ): Promise<HelpArticle[]> {
+    return this.helpCenterService.listHelpArticles(categoryId);
+  }
+
+  @Mutation(() => HelpArticle)
+  markArticleHelpful(
+    @Args('input') input: MarkArticleHelpfulInput,
+  ): Promise<HelpArticle> {
+    return this.helpCenterService.markArticleHelpful(input.slug, input.helpful);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Mutation(() => HelpArticle)
+  createHelpArticle(
+    @Args('input') input: CreateHelpArticleInput,
+  ): Promise<HelpArticle> {
+    return this.helpCenterService.createHelpArticle(input);
+  }
+
+  @Roles(UserRole.ADMIN)
+  @Mutation(() => MessageResponse)
+  deleteHelpArticle(@Args('slug') slug: string): Promise<MessageResponse> {
+    return this.helpCenterService.deleteHelpArticle(slug);
+  }
+
+  // ─── Popular Search Tags ─────────────────────────────────────────────────────
+
+  @Query(() => [PopularSearchTag], { name: 'popularSearchTags' })
+  getPopularSearchTags(
+    @Args('limit', { type: () => Int, defaultValue: 8 }) limit: number,
+    @Args('windowDays', { type: () => Int, defaultValue: 30 }) windowDays: number,
+  ): Promise<PopularSearchTag[]> {
+    return this.helpCenterService.getPopularSearchTags(limit, windowDays);
   }
 }

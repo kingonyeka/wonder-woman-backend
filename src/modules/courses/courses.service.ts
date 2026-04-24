@@ -974,4 +974,63 @@ export class CoursesService {
 
     return { coursesCompleted, coursesOngoing, certificatesEarned, hoursLearned };
   }
+
+  // ─── Certificates ─────────────────────────────────────────────────────────────
+  // Powers the "My Certificates" page on the learner dashboard.
+  // Returns one row per course the user has completed (certificateUrl is set).
+
+  async getMyCertificates(userId: string): Promise<Array<{
+    enrollmentId: string;
+    courseId: string;
+    courseTitle: string;
+    courseThumbnailUrl?: string;
+    creatorName?: string;
+    certificateUrl: string;
+    completedAt: Date;
+  }>> {
+    // Pull every enrollment for this user that already has a certificate URL.
+    // certificateUrl is set in markLectureComplete the moment all lectures
+    // are done, so its presence is the source of truth for "completed".
+    const enrollments = await this.enrollmentRepo.find({
+      where: { userId },
+      relations: ['course', 'course.instructor', 'course.instructor.profile'],
+      order: { enrolledAt: 'DESC' },
+    });
+
+    const completed = enrollments.filter((e) => !!e.certificateUrl);
+    if (!completed.length) return [];
+
+    // Look up the latest progress record per course in one query so we can
+    // surface the actual completion date instead of just enrolledAt.
+    const courseIds = completed.map((e) => e.courseId);
+    const latestProgress = await this.progressRepo
+      .createQueryBuilder('p')
+      .select('p.courseId', 'courseId')
+      .addSelect('MAX(p.completedAt)', 'completedAt')
+      .where('p.userId = :userId', { userId })
+      .andWhere('p.courseId IN (:...courseIds)', { courseIds })
+      .groupBy('p.courseId')
+      .getRawMany<{ courseId: string; completedAt: Date }>();
+
+    const completedAtByCourse = new Map(
+      latestProgress.map((p) => [p.courseId, p.completedAt]),
+    );
+
+    return completed.map((e) => {
+      const profile = e.course?.instructor?.profile;
+      const creatorName = profile
+        ? `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim() || undefined
+        : undefined;
+
+      return {
+        enrollmentId: e.id,
+        courseId: e.courseId,
+        courseTitle: e.course?.title ?? 'Untitled course',
+        courseThumbnailUrl: e.course?.thumbnailUrl,
+        creatorName,
+        certificateUrl: e.certificateUrl!,
+        completedAt: completedAtByCourse.get(e.courseId) ?? e.enrolledAt,
+      };
+    });
+  }
 }

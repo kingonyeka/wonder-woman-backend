@@ -1,4 +1,4 @@
-import { Resolver, Query, Mutation, Args, Int, Float, ObjectType, Field } from '@nestjs/graphql';
+import { Resolver, Query, Mutation, Args, Int, Float, ID, ObjectType, Field } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 
 import { CoursesService } from './courses.service';
@@ -298,6 +298,11 @@ submitReview(
     return this.coursesService.getLearnerStats(user.id);
   }
 
+  @Query(() => [CertificateItem], { name: 'myCertificates' })
+  getMyCertificates(@CurrentUser() user: User): Promise<CertificateItem[]> {
+    return this.coursesService.getMyCertificates(user.id);
+  }
+
   @Roles(UserRole.CREATOR, UserRole.ADMIN)
   @Query(() => [EarningsChartPoint], { name: 'earningsChart' })
   getEarningsChart(
@@ -354,6 +359,17 @@ class CreatorDashboardStats {
 class EarningsChartPoint {
   @Field() date!: string;
   @Field(() => Float) amount!: number;
+}
+
+@ObjectType()
+class CertificateItem {
+  @Field(() => ID) enrollmentId!: string;
+  @Field(() => ID) courseId!: string;
+  @Field() courseTitle!: string;
+  @Field({ nullable: true }) courseThumbnailUrl?: string;
+  @Field({ nullable: true }) creatorName?: string;
+  @Field() certificateUrl!: string;
+  @Field() completedAt!: Date;
 }
 
 @ObjectType()
