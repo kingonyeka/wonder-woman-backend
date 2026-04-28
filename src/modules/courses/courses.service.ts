@@ -731,6 +731,18 @@ export class CoursesService {
     });
   }
 
+  // Returns the current user's review for a course, or null if the user has
+  // never submitted one. Used by the in-course rating prompt to decide whether
+  // to keep showing the modal.
+  async getMyReviewForCourse(
+    courseId: string,
+    userId: string,
+  ): Promise<CourseReview | null> {
+    return this.reviewRepo.findOne({
+      where: { courseId, userId },
+    });
+  }
+
   private async recalculateCourseRating(courseId: string): Promise<void> {
     const result = await this.reviewRepo
       .createQueryBuilder('review')

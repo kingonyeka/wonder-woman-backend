@@ -259,6 +259,16 @@ submitReview(
     return this.coursesService.getCourseReviews(courseId);
   }
 
+  // Returns the current user's review for a course (if any), so the rating
+  // prompt modal on the frontend knows whether to keep asking the learner.
+  @Query(() => CourseReview, { name: 'myReviewForCourse', nullable: true })
+  getMyReviewForCourse(
+    @Args('courseId') courseId: string,
+    @CurrentUser() user: User,
+  ): Promise<CourseReview | null> {
+    return this.coursesService.getMyReviewForCourse(courseId, user.id);
+  }
+
   // ─── Reordering ───────────────────────────────────────────────────────────────
 
   @Roles(UserRole.CREATOR, UserRole.ADMIN)

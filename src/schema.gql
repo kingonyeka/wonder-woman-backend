@@ -39,6 +39,16 @@ type CartSummary {
   total: Float!
 }
 
+type CertificateItem {
+  certificateUrl: String!
+  completedAt: DateTime!
+  courseId: ID!
+  courseThumbnailUrl: String
+  courseTitle: String!
+  creatorName: String
+  enrollmentId: ID!
+}
+
 input ChangePasswordInput {
   confirmPassword: String!
   currentPassword: String!
@@ -212,6 +222,25 @@ input CreateFaqInput {
   sortOrder: Int
 }
 
+input CreateHelpArticleInput {
+  categoryId: String
+  intro: String
+  proTipBody: String
+  proTipTitle: String
+  relatedArticleSlugs: [String!]
+  slug: String!
+  sortOrder: Int
+  steps: [CreateHelpArticleStepInput!]
+  title: String!
+}
+
+input CreateHelpArticleStepInput {
+  body: String!
+  imageUrl: String
+  sortOrder: Int
+  title: String!
+}
+
 input CreateLectureInput {
   content: String
   durationSeconds: Int! = 0
@@ -302,6 +331,31 @@ type Follow {
 
 input ForgotPasswordInput {
   email: String!
+}
+
+type HelpArticle {
+  category: FaqCategory
+  createdAt: DateTime!
+  helpfulCount: Int!
+  id: ID!
+  intro: String
+  proTipBody: String
+  proTipTitle: String
+  relatedArticles: [HelpArticle!]
+  slug: String!
+  sortOrder: Int!
+  steps: [HelpArticleStep!]
+  title: String!
+  unhelpfulCount: Int!
+  updatedAt: DateTime!
+}
+
+type HelpArticleStep {
+  body: String!
+  id: ID!
+  imageUrl: String
+  sortOrder: Int!
+  title: String!
 }
 
 type HelpVideo {
@@ -403,6 +457,11 @@ type LoginResponse {
   user: User!
 }
 
+input MarkArticleHelpfulInput {
+  helpful: Boolean!
+  slug: String!
+}
+
 type MessageResponse {
   message: String!
   success: Boolean!
@@ -431,6 +490,7 @@ type Mutation {
   createCourse(input: CreateCourseInput!): Course!
   createFaq(input: CreateFaqInput!): Faq!
   createFaqCategory(input: CreateFaqCategoryInput!): FaqCategory!
+  createHelpArticle(input: CreateHelpArticleInput!): HelpArticle!
   createHelpVideo(category: String, description: String, durationSeconds: Int, muxPlaybackId: String!, sortOrder: Int, title: String!): HelpVideo!
   createLecture(input: CreateLectureInput!): CourseLecture!
   createLiveSession(input: CreateLiveSessionInput!): LiveSession!
@@ -449,6 +509,7 @@ type Mutation {
   deleteCourse(courseId: String!): MessageResponse!
   deleteCourseResource(resourceId: String!): MessageResponse!
   deleteFaq(faqId: String!): MessageResponse!
+  deleteHelpArticle(slug: String!): MessageResponse!
   deleteHelpVideo(videoId: String!): MessageResponse!
   deleteLecture(lectureId: String!): MessageResponse!
   deletePost(postId: String!): MessageResponse!
@@ -468,6 +529,7 @@ type Mutation {
   logout: MessageResponse!
   logoutFromAllDevices: MessageResponse!
   markAllNotificationsRead: MessageResponse!
+  markArticleHelpful(input: MarkArticleHelpfulInput!): HelpArticle!
   markLectureComplete(lectureId: String!): MessageResponse!
   markNotificationRead(notificationId: String!): MessageResponse!
 
@@ -654,6 +716,11 @@ enum PaymentMethod {
   MOLLIE
 }
 
+type PopularSearchTag {
+  count: Int!
+  query: String!
+}
+
 type Post {
   author: User!
   body: String!
@@ -718,6 +785,8 @@ type Query {
   followers(userId: String!): [Follow!]!
   following(userId: String!): [Follow!]!
   health: String!
+  helpArticle(slug: String!): HelpArticle!
+  helpArticles(categoryId: String): [HelpArticle!]!
   helpVideos(category: String): [HelpVideo!]!
   isEnrolled(courseId: String!): Boolean!
   isFollowing(creatorId: String!): Boolean!
@@ -732,10 +801,12 @@ type Query {
   liveSessionsPage(recordingsInput: LiveSessionPaginationInput! = {}, upcomingInput: LiveSessionPaginationInput! = {}): LiveSessionsPageResponse!
   me: User!
   myCart: CartResponse!
+  myCertificates: [CertificateItem!]!
   myCreatedSessions(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
   myEnrollments: [Course!]!
   myOrders(limit: Int! = 10, page: Int! = 1): PaginatedOrdersResponse!
   myRegistrations: [LiveSession!]!
+  myReviewForCourse(courseId: String!): CourseReview
   myStreak: UserStreak
   myTicket(ticketId: String!): SupportTicket!
   myTickets(limit: Int! = 10, page: Int! = 1): PaginatedTicketsResponse!
@@ -743,6 +814,7 @@ type Query {
   notifications(limit: Int! = 20, page: Int! = 1): PaginatedNotificationsResponse!
   order(orderId: String!): Order!
   pastRecordings(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
+  popularSearchTags(limit: Int! = 8, windowDays: Int! = 30): [PopularSearchTag!]!
   post(postId: String!): Post!
   recentEnrollments(limit: Int! = 10): [CourseEnrollment!]!
   relatedCourses(courseId: String!, limit: Int! = 3): [Course!]!
