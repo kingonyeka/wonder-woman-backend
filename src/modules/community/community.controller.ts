@@ -38,4 +38,33 @@ export class CommunityController {
     if (!file) throw new BadRequestException('No file uploaded. Use field name "media"');
     return this.communityService.uploadPostMedia(postId, file, req.user.id);
   }
+
+  /**
+   * POST /community/comment/:id/media
+   * Field name: "media" — image only, max 10MB.
+   * Used by the discussion composer to attach images to comments and replies.
+   * Videos are intentionally not allowed in nested threads (out of scope for v1).
+   */
+  @Post('comment/:id/media')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('media', {
+      limits: { fileSize: 10 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        if (!allowed.includes(file.mimetype)) {
+          return cb(new BadRequestException(`Unsupported type: ${file.mimetype}`), false);
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  async uploadCommentMedia(
+    @Param('id') commentId: string,
+    @Req() req: Request & { user: any },
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('No file uploaded. Use field name "media"');
+    return this.communityService.uploadCommentMedia(commentId, file, req.user.id);
+  }
 }

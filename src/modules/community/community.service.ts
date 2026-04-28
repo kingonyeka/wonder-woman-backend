@@ -1,6 +1,12 @@
-import { Injectable, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 
 import { Post } from './entities/post.entity';
 import { PostLike } from './entities/post-like.entity';
@@ -196,6 +202,10 @@ export class CommunityService {
   }
 
   // ─── Comments ─────────────────────────────────────────────────────────────────
+  //
+  // Supports nested replies via PostComment.parentId. The Post.commentCount
+  // tracks ALL comments + replies for the badge in the feed; each comment
+  // tracks its own direct-children replyCount for the inline "View N replies".
 
   async addComment(input: AddCommentInput, author: User): Promise<PostComment> {
     const post = await this.postRepo.findOne({
@@ -204,29 +214,63 @@ export class CommunityService {
     });
     if (!post) throw new NotFoundException('Post not found');
 
+    let parent: PostComment | null = null;
+    if (input.parentId) {
+      parent = await this.commentRepo.findOne({ where: { id: input.parentId } });
+      if (!parent) throw new NotFoundException('Parent comment not found');
+      if (parent.postId !== post.id) {
+        throw new BadRequestException('Parent comment does not belong to this post');
+      }
+    }
+
     const comment = await this.commentRepo.save(
-      this.commentRepo.create({ body: input.body, post, postId: post.id, author, authorId: author.id }),
+      this.commentRepo.create({
+        body: input.body,
+        post,
+        postId: post.id,
+        author,
+        authorId: author.id,
+        parentId: parent?.id,
+      }),
     );
 
+    // Bump the post's total comment count regardless of nesting depth.
     await this.postRepo.increment({ id: input.postId }, 'commentCount', 1);
 
-    // Notify the post's author about the new comment (unless self-comment)
-    if (post.authorId !== author.id) {
+    // Bump the parent's direct-children counter so the "View N replies"
+    // badge updates without an extra round-trip.
+    if (parent) {
+      await this.commentRepo.increment({ id: parent.id }, 'replyCount', 1);
+    }
+
+    // Notify either the parent comment's author (for replies) or the post
+    // author (for top-level comments). Skip if it's the actor themself.
+    const targetUserId = parent ? parent.authorId : post.authorId;
+    if (targetUserId !== author.id) {
       const actorName = author.profile?.firstName
         ? `${author.profile.firstName} ${author.profile.lastName ?? ''}`.trim()
         : 'Someone';
+      const title = parent ? 'New reply to your comment' : 'New comment on your post';
+      const body = parent
+        ? `${actorName} replied to your comment.`
+        : `${actorName} commented on your post.`;
       await this.notificationService
         .create(
-          post.authorId,
+          targetUserId,
           NotificationType.COMMUNITY_MENTION,
-          'New comment on your post',
-          `${actorName} commented on your post.`,
-          { postId: post.id, commentId: comment.id, actorId: author.id },
+          title,
+          body,
+          {
+            postId: post.id,
+            commentId: comment.id,
+            parentId: parent?.id ?? null,
+            actorId: author.id,
+          },
         )
         .catch(() => null);
     }
 
-    // Notify @mentions in the comment body — separate from the author notify above
+    // @mention notifications — separate from the author/parent notify above.
     await this.notifyMentions(input.body, author, post.id);
 
     return comment;
@@ -237,21 +281,96 @@ export class CommunityService {
     if (!comment) throw new NotFoundException('Comment not found');
     if (comment.authorId !== userId) throw new ForbiddenException('Not your comment');
 
+    // Cascade FK on parentId removes the subtree, but we still need an
+    // accurate count to keep post.commentCount honest.
+    const descendantCount = await this.countDescendants(comment.id);
+    const totalRemoved = 1 + descendantCount;
+
+    if (comment.mediaPublicId) {
+      const rt = comment.mediaType === 'video' ? 'video' : 'image';
+      await this.s3Service.deleteFile(comment.mediaPublicId, rt).catch(() => null);
+    }
+
     await this.commentRepo.remove(comment);
-    await this.postRepo.decrement({ id: comment.postId }, 'commentCount', 1);
+    await this.postRepo.decrement({ id: comment.postId }, 'commentCount', totalRemoved);
+
+    if (comment.parentId) {
+      await this.commentRepo.decrement({ id: comment.parentId }, 'replyCount', 1);
+    }
 
     return { success: true, message: 'Comment deleted' };
   }
 
+  /**
+   * Recursively counts every descendant of a comment (replies, replies of
+   * replies, …). Used by deleteComment to keep post.commentCount in sync.
+   * Fine for typical thread depths — swap to a recursive CTE if threads
+   * ever grow into the thousands.
+   */
+  private async countDescendants(commentId: string): Promise<number> {
+    const direct = await this.commentRepo.find({
+      where: { parentId: commentId },
+      select: ['id'],
+    });
+    let total = direct.length;
+    for (const c of direct) {
+      total += await this.countDescendants(c.id);
+    }
+    return total;
+  }
+
+  /**
+   * Top-level comments only (parentId IS NULL). Replies for any given
+   * comment are loaded on demand via getReplies.
+   */
   async getComments(postId: string, page: number, limit: number): Promise<PaginatedCommentsResponse> {
     const skip = (page - 1) * limit;
     const [comments, total] = await this.commentRepo.findAndCount({
-      where: { postId },
+      where: { postId, parentId: IsNull() },
       order: { createdAt: 'ASC' },
       skip,
       take: limit,
     });
     return { comments, total };
+  }
+
+  async getReplies(commentId: string, page: number, limit: number): Promise<PaginatedCommentsResponse> {
+    const skip = (page - 1) * limit;
+    const [comments, total] = await this.commentRepo.findAndCount({
+      where: { parentId: commentId },
+      order: { createdAt: 'ASC' },
+      skip,
+      take: limit,
+    });
+    return { comments, total };
+  }
+
+  /**
+   * Attaches an image to a comment. Mirrors uploadPostMedia but capped at
+   * 10MB (S3 default) and image-only — videos in nested threads are
+   * out-of-scope for the discussion v1.
+   */
+  async uploadCommentMedia(
+    commentId: string,
+    file: Express.Multer.File,
+    userId: string,
+  ): Promise<PostComment> {
+    const comment = await this.commentRepo.findOne({ where: { id: commentId } });
+    if (!comment) throw new NotFoundException('Comment not found');
+    if (comment.authorId !== userId) throw new ForbiddenException('Not your comment');
+
+    if (comment.mediaPublicId) {
+      const rt = comment.mediaType === 'video' ? 'video' : 'image';
+      await this.s3Service.deleteFile(comment.mediaPublicId, rt).catch(() => null);
+    }
+
+    const result = await this.s3Service.uploadCourseThumbnail(file);
+
+    comment.mediaUrl = result.secure_url;
+    comment.mediaPublicId = result.public_id;
+    comment.mediaType = 'image';
+
+    return this.commentRepo.save(comment);
   }
 
   // ─── Follows ──────────────────────────────────────────────────────────────────

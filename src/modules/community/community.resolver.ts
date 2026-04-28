@@ -107,6 +107,10 @@ export class CommunityResolver {
     return this.communityService.deleteComment(commentId, user.id);
   }
 
+  /**
+   * Top-level comments on a post. Replies are fetched on demand
+   * via the commentReplies query below.
+   */
   @Query(() => PaginatedCommentsResponse, { name: 'comments' })
   getComments(
     @Args('postId') postId: string,
@@ -114,6 +118,21 @@ export class CommunityResolver {
     @Args('limit', { type: () => Int, defaultValue: 20 }) limit: number,
   ): Promise<PaginatedCommentsResponse> {
     return this.communityService.getComments(postId, page, limit);
+  }
+
+  /**
+   * Direct replies of a single comment. Called when the user expands
+   * "View N replies" in the discussion thread. Recursively callable —
+   * each reply that itself has replyCount > 0 can be expanded the
+   * same way.
+   */
+  @Query(() => PaginatedCommentsResponse, { name: 'commentReplies' })
+  getReplies(
+    @Args('commentId') commentId: string,
+    @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
+    @Args('limit', { type: () => Int, defaultValue: 20 }) limit: number,
+  ): Promise<PaginatedCommentsResponse> {
+    return this.communityService.getReplies(commentId, page, limit);
   }
 
   // ─── Follows ──────────────────────────────────────────────────────────────────

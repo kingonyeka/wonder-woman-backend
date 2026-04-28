@@ -43,6 +43,15 @@ export class AddCommentInput {
   @IsNotEmpty()
   @MaxLength(1000)
   body!: string;
+
+  /**
+   * Optional — set when this comment is a reply to another comment.
+   * The parent must belong to the same post or the request is rejected.
+   */
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsString()
+  parentId?: string;
 }
 
 @ObjectType()

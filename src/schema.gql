@@ -4,6 +4,7 @@
 
 input AddCommentInput {
   body: String!
+  parentId: String
   postId: String!
 }
 
@@ -740,6 +741,10 @@ type PostComment {
   body: String!
   createdAt: DateTime!
   id: ID!
+  mediaType: String
+  mediaUrl: String
+  parentId: String
+  replyCount: Int!
   updatedAt: DateTime!
 }
 
@@ -770,6 +775,7 @@ type Query {
   cartCount: Int!
   categories: [CourseCategory!]!
   chatHistory(limit: Int! = 50, page: Int! = 1, sessionId: String!): PaginatedChatMessages!
+  commentReplies(commentId: String!, limit: Int! = 20, page: Int! = 1): PaginatedCommentsResponse!
   comments(limit: Int! = 20, page: Int! = 1, postId: String!): PaginatedCommentsResponse!
   communityFeed(courseId: String, limit: Int! = 20, page: Int! = 1): PaginatedPostsResponse!
   course(slug: String!): Course!
