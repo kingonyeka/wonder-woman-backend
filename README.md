@@ -2,8 +2,8 @@
 
 Backend for the Wonder Woman learning platform — built with NestJS, GraphQL, TypeORM, PostgreSQL, AWS IVS, AWS MediaConvert, AWS S3, Mollie, and Socket.IO.
 
-> API: `http://localhost:4000`
-> GraphQL Playground: `http://localhost:4000/graphql`
+> API: `https://wonder-woman-backend.onrender.com`
+> GraphQL Playground: `https://wonder-woman-backend.onrender.com/graphql`
 
 ---
 
@@ -71,7 +71,7 @@ wws/
 │   │   │       ├── password-reset.mail.ts
 │   │   │       ├── enrollment.mail.ts
 │   │   │       ├── certificate.mail.ts
-│   │   │       ├── purchase-receipt.mail.ts
+│   │   │       ├── purchase-receipt.mail.ts   # renderHtml() shared by email + Order History download
 │   │   │       └── live-session.mail.ts
 │   │   └── queue/
 │   │       ├── redis.config.ts
@@ -164,8 +164,8 @@ wws/
 │       │
 │       ├── orders/
 │       │   ├── order.module.ts
-│       │   ├── order.resolver.ts
-│       │   ├── order.service.ts           # Mollie payment integration
+│       │   ├── order.resolver.ts            # myOrders + order + orderReceiptHtml + cart/checkout
+│       │   ├── order.service.ts             # Mollie payment integration
 │       │   ├── dto/
 │       │   └── entities/
 │       │       ├── order.entity.ts
@@ -221,7 +221,7 @@ wws/
 | `LectureProgress` | courses | Per-user lecture completion tracking |
 | `CourseResource` | courses | Downloadable PDFs/docs per course |
 | `CourseReview` | courses | Star ratings + comments, auto-recalculates |
-| `Order` | orders | Full order with status, items, billing |
+| `Order` | orders | Full order with status (`pending` / `completed` / `failed` / `refunded`), items, billing |
 | `OrderItem` | orders | Course + price paid per order |
 | `CartItem` | orders | Live cart items per user |
 | `PromoCode` | orders | Discount codes (% or fixed) |
@@ -277,7 +277,7 @@ npm run start:dev
 
 ### 4. Seed the database
 
-Populates the DB with realistic test data — users, courses, enrollments, orders, live sessions, community posts, FAQs, and more. Safe to re-run — exits early if already seeded.
+Populates the DB with realistic test data — users, courses, enrollments, orders (including pending and failed orders for the Order History page), live sessions, community posts, FAQs, and more. Safe to re-run — exits early if already seeded.
 
 ```bash
 npm run seed
@@ -375,6 +375,12 @@ Creator → POST /lectures/:id/video → S3 raw upload → MediaConvert job
                                                             ↓ (on complete)
                                          /webhooks/mediaconvert → lecture.playbackUrl
 ```
+
+---
+
+## Receipt Template — Single Source of Truth
+
+The `PurchaseReceiptMail.renderHtml(order)` method is the one place receipt HTML is built. It powers both the purchase-receipt email (sent automatically when an order completes) and the Order History "Download Receipt" button (via the `orderReceiptHtml` GraphQL query). Edit the template in one spot and both surfaces update.
 
 ---
 
@@ -486,7 +492,7 @@ Header:      X-MediaConvert-Secret: <MEDIACONVERT_WEBHOOK_SECRET>
 | `enrollFree`, `myEnrollments` | ✅ | ✅ | ✅ |
 | `enrolledLecture`, `markLectureComplete` | ✅ | ✅ | ✅ |
 | `submitReview`, `courseReviews` | ✅ | ✅ | ✅ |
-| Cart, checkout, orders | ✅ | ✅ | ✅ |
+| Cart, checkout, orders, order history, receipt download | ✅ | ✅ | ✅ |
 | Live sessions browse + register | ✅ | ✅ | ✅ |
 | Community feed, posts, likes, comments | ✅ | ✅ | ✅ |
 | Notifications | ✅ | ✅ | ✅ |
