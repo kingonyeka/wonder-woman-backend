@@ -637,6 +637,14 @@ enum OrderStatus {
   REFUNDED
 }
 
+type OrderStatusCounts {
+  all: Int!
+  completed: Int!
+  failed: Int!
+  pending: Int!
+  refunded: Int!
+}
+
 type PaginatedChatMessages {
   messages: [ChatMessage!]!
   total: Int!
@@ -675,6 +683,7 @@ type PaginatedOrdersResponse {
   hasNextPage: Boolean!
   orders: [Order!]!
   page: Int!
+  statusCounts: OrderStatusCounts!
   total: Int!
   totalPages: Int!
 }
@@ -810,7 +819,7 @@ type Query {
   myCertificates: [CertificateItem!]!
   myCreatedSessions(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
   myEnrollments: [Course!]!
-  myOrders(limit: Int! = 10, page: Int! = 1): PaginatedOrdersResponse!
+  myOrders(limit: Int! = 10, page: Int! = 1, status: OrderStatus): PaginatedOrdersResponse!
   myRegistrations: [LiveSession!]!
   myReviewForCourse(courseId: String!): CourseReview
   myStreak: UserStreak
@@ -819,6 +828,7 @@ type Query {
   notificationSettings: NotificationSettings!
   notifications(limit: Int! = 20, page: Int! = 1): PaginatedNotificationsResponse!
   order(orderId: String!): Order!
+  orderReceiptHtml(orderId: String!): String!
   pastRecordings(input: LiveSessionPaginationInput! = {}): PaginatedLiveSessionsResponse!
   popularSearchTags(limit: Int! = 8, windowDays: Int! = 30): [PopularSearchTag!]!
   post(postId: String!): Post!

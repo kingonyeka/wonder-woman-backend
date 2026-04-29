@@ -2,7 +2,7 @@ import { Resolver, Query, Mutation, Args, ObjectType, Field, Int } from '@nestjs
 import { UseGuards } from '@nestjs/common';
 
 import { OrdersService } from './order.service';
-import { Order } from './entities/order.entity';
+import { Order, OrderStatus } from './entities/order.entity';
 import { CartItem } from './entities/cart.item.entity';
 import { PromoCode, DiscountType } from './entities/promo.code.entity';
 import {
@@ -167,15 +167,19 @@ export class OrdersResolver {
   // ─── Order History ────────────────────────────────────────────────────────────
 
   /**
-   * myOrders — purchase history.
+   * myOrders — purchase history (powers the Order History page).
+   *
+   * Returns the user's full order history (all statuses) when no `status`
+   * filter is passed, plus per-status counts for the tab badges.
    *
    * query {
-   *   myOrders {
+   *   myOrders(status: COMPLETED) {
    *     orders {
    *       id orderNumber createdAt total status
    *       items { course { id title thumbnailUrl durationLabel totalLectures enrolledCount } pricePaid }
    *     }
    *     total totalPages hasNextPage
+   *     statusCounts { all completed pending failed refunded }
    *   }
    * }
    */
@@ -184,12 +188,14 @@ export class OrdersResolver {
     @CurrentUser() user: User,
     @Args('page', { type: () => Int, defaultValue: 1 }) page: number,
     @Args('limit', { type: () => Int, defaultValue: 10 }) limit: number,
+    @Args('status', { type: () => OrderStatus, nullable: true }) status?: OrderStatus,
   ): Promise<PaginatedOrdersResponse> {
-    return this.ordersService.getMyOrders(user.id, page, limit);
+    return this.ordersService.getMyOrders(user.id, page, limit, status);
   }
 
   /**
-   * order — single order by ID — powers the Payment Success page (Image 2).
+   * order — single order by ID — powers the Payment Success page (Image 2)
+   * and the "View Order" button on Order History.
    */
   @Query(() => Order, { name: 'order' })
   getOrder(
@@ -197,6 +203,21 @@ export class OrdersResolver {
     @CurrentUser() user: User,
   ): Promise<Order> {
     return this.ordersService.getOrderById(orderId, user.id);
+  }
+
+  /**
+   * orderReceiptHtml — powers the Order History "Download Receipt" button.
+   *
+   * Returns the rendered receipt HTML (same template as the purchase-receipt
+   * email — single source of truth). The frontend writes the HTML into a
+   * new window and triggers the print dialog so the user saves as PDF.
+   */
+  @Query(() => String, { name: 'orderReceiptHtml' })
+  getOrderReceiptHtml(
+    @Args('orderId') orderId: string,
+    @CurrentUser() user: User,
+  ): Promise<string> {
+    return this.ordersService.getOrderReceiptHtml(orderId, user.id);
   }
 
   // ─── Admin ────────────────────────────────────────────────────────────────────

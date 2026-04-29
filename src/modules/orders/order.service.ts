@@ -19,6 +19,7 @@ import {
   CartSummary,
   PromoCodeResponse,
   PaginatedOrdersResponse,
+  OrderStatusCounts,
 } from './dto/order.dto';
 
 import { Course } from '../courses/entities/course.entity';
@@ -399,21 +400,62 @@ export class OrdersService {
 
   // ─── Order History ────────────────────────────────────────────────────────────
 
-  async getMyOrders(userId: string, page = 1, limit = 10): Promise<PaginatedOrdersResponse> {
+  /**
+   * getMyOrders — powers the Order History page.
+   *
+   * Returns the user's full order history (all statuses) in reverse-chrono
+   * order, paginated, plus per-status counts for the tab badges (All /
+   * Completed / Pending / Failed). Counts are always computed across the
+   * user's full history regardless of the current `status` filter, so the
+   * badge numbers stay stable as the user clicks between tabs.
+   */
+  async getMyOrders(
+    userId: string,
+    page = 1,
+    limit = 10,
+    status?: OrderStatus,
+  ): Promise<PaginatedOrdersResponse> {
     const skip = (page - 1) * limit;
+
+    const where: { userId: string; status?: OrderStatus } = { userId };
+    if (status) where.status = status;
+
     const [orders, total] = await this.orderRepo.findAndCount({
-      where: { userId, status: OrderStatus.COMPLETED },
+      where,
       order: { createdAt: 'DESC' },
       skip,
       take: limit,
     });
 
+    // Single grouped query for all the tab badges
+    const rawCounts = await this.orderRepo
+      .createQueryBuilder('o')
+      .select('o.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .where('o.userId = :userId', { userId })
+      .groupBy('o.status')
+      .getRawMany<{ status: OrderStatus; count: string }>();
+
+    const countFor = (s: OrderStatus): number =>
+      Number(rawCounts.find((r) => r.status === s)?.count ?? 0);
+
+    const statusCounts: OrderStatusCounts = {
+      completed: countFor(OrderStatus.COMPLETED),
+      pending: countFor(OrderStatus.PENDING),
+      failed: countFor(OrderStatus.FAILED),
+      refunded: countFor(OrderStatus.REFUNDED),
+      all: rawCounts.reduce((sum, r) => sum + Number(r.count), 0),
+    };
+
+    const totalPages = total === 0 ? 1 : Math.ceil(total / limit);
+
     return {
       orders,
       total,
       page,
-      totalPages: Math.ceil(total / limit),
-      hasNextPage: page < Math.ceil(total / limit),
+      totalPages,
+      hasNextPage: page < totalPages,
+      statusCounts,
     };
   }
 
@@ -421,6 +463,27 @@ export class OrdersService {
     const order = await this.orderRepo.findOne({ where: { id: orderId, userId } });
     if (!order) throw new NotFoundException('Order not found');
     return order;
+  }
+
+  /**
+   * getOrderReceiptHtml — powers the Order History "Download Receipt" button.
+   *
+   * Loads the order with every relation the receipt template needs and
+   * delegates rendering to PurchaseReceiptMail.renderHtml — same template
+   * the email uses, single source of truth.
+   */
+  async getOrderReceiptHtml(orderId: string, userId: string): Promise<string> {
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, userId },
+      relations: [
+        'user',
+        'user.profile',
+        'items',
+        'items.course',
+      ],
+    });
+    if (!order) throw new NotFoundException('Order not found');
+    return this.purchaseReceiptMail.renderHtml(order);
   }
 
   // ─── Admin ────────────────────────────────────────────────────────────────────

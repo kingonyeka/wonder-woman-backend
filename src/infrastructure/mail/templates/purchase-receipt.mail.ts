@@ -18,7 +18,12 @@ export class PurchaseReceiptMail {
     return this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
   }
 
-  async send(to: string, name: string, order: Order): Promise<void> {
+  /**
+   * Renders the receipt HTML for an order. Single source of truth for both
+   * the purchase-receipt email AND the Order History "Download Receipt"
+   * button — keep them in sync by editing this one method.
+   */
+  renderHtml(order: Order): string {
     const formattedDate = new Date(order.createdAt).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
@@ -63,7 +68,7 @@ export class PurchaseReceiptMail {
       )
       .join('');
 
-    const html = `
+    return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -199,6 +204,10 @@ export class PurchaseReceiptMail {
 </body>
 </html>
     `.trim();
+  }
+
+  async send(to: string, name: string, order: Order): Promise<void> {
+    const html = this.renderHtml(order);
 
     await this.mail.send(
       to,

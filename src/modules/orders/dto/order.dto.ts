@@ -96,6 +96,26 @@ export class PromoCodeResponse {
   cartSummary?: CartSummary;
 }
 
+// ─── Order Status Counts (Order History tab badges) ──────────────────────────
+
+@ObjectType()
+export class OrderStatusCounts {
+  @Field(() => Int)
+  all!: number;
+
+  @Field(() => Int)
+  completed!: number;
+
+  @Field(() => Int)
+  pending!: number;
+
+  @Field(() => Int)
+  failed!: number;
+
+  @Field(() => Int)
+  refunded!: number;
+}
+
 // ─── Paginated Orders ─────────────────────────────────────────────────────────
 
 @ObjectType()
@@ -114,4 +134,11 @@ export class PaginatedOrdersResponse {
 
   @Field()
   hasNextPage!: boolean;
+
+  // Per-status counts for the Order History tab badges (Image: All / Completed
+  // / Pending / Failed). Always reflects the user's full history regardless of
+  // the current `status` filter, so tab counts stay stable as the user clicks
+  // between tabs.
+  @Field(() => OrderStatusCounts)
+  statusCounts!: OrderStatusCounts;
 }
