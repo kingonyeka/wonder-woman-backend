@@ -71,6 +71,10 @@ export class AddSessionLinkInput {
 }
 
 // ─── Pagination ───────────────────────────────────────────────────────────────
+//
+// `daysAgo` is consumed only by the recordings query — passing it on
+// other paginated queries is a no-op. Kept on the base DTO so a single
+// input type covers every paginated section on the page.
 
 @InputType()
 export class LiveSessionPaginationInput {
@@ -86,6 +90,14 @@ export class LiveSessionPaginationInput {
   @Max(50)
   @Type(() => Number)
   limit: number = 12;
+
+  @Field(() => Int, { nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  @Type(() => Number)
+  daysAgo?: number;
 }
 
 // ─── Paginated Sessions Response ──────────────────────────────────────────────
@@ -109,12 +121,6 @@ export class PaginatedLiveSessionsResponse {
 }
 
 // ─── Live Sessions Page Response ──────────────────────────────────────────────
-// Single object returned by the liveSessionsPage query.
-// The frontend calls ONE query and gets all three sections it needs
-// to render the main Live Sessions page (Image 1):
-//   - liveNow     → "Live now" section
-//   - upcoming    → "Upcoming this week" section
-//   - recordings  → "Past recordings" section
 
 @ObjectType()
 export class LiveSessionsPageResponse {
@@ -135,7 +141,6 @@ export class StreamKeyResponse {
   @Field()
   streamKey!: string;
 
-  /** RTMPS ingest endpoint — what the creator pastes into OBS / Streamlabs. */
   @Field({ nullable: true })
   ingestEndpoint?: string;
 

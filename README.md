@@ -529,4 +529,4 @@ docker run -p 4000:4000 --env-file .env wws-api
 
 ## License
 
-Private — All rights reserved © Wonder Woman School
+Private — All rights reserved © Wonder Woman LMS

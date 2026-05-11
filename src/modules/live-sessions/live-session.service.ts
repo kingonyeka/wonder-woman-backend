@@ -29,6 +29,7 @@ import { NotificationType } from '../notifications/entities/notification.entity'
 import { MessageResponse } from '../../common/dto/message-response.dto';
 import { LiveSessionResource, ResourceType } from './entities/live-session-resource.entity';
 import { LiveSessionAttendee } from './entities/live-session-attendee.entity';
+import { LiveSessionGateway } from '../chat/live-session.gateway';
 
 @Injectable()
 export class LiveSessionsService {
@@ -46,6 +47,7 @@ export class LiveSessionsService {
     private s3Service: S3Service,
     private liveSessionMail: LiveSessionMail,
     private notificationService: NotificationService,
+    private chatGateway: LiveSessionGateway,
   ) {}
 
   // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -64,15 +66,6 @@ export class LiveSessionsService {
 
   // ─── Queries ──────────────────────────────────────────────────────────────────
 
-  /**
-   * getLiveSessionsPage — powers the entire Live Sessions page.
-   *
-   * Returns all three sections in a single query so the frontend
-   * doesn't need three separate round trips:
-   *   liveNow    → "Live now" cards
-   *   upcoming   → "Upcoming this week" cards (paginated)
-   *   recordings → "Past recordings" cards (paginated)
-   */
   async getLiveSessionsPage(
     upcomingInput: LiveSessionPaginationInput,
     recordingsInput: LiveSessionPaginationInput,
@@ -120,17 +113,26 @@ export class LiveSessionsService {
     };
   }
 
+  /**
+   * Past recordings, optionally constrained to the last N days
+   * (image 1 dropdown: "Last 7 days" / "Last 30 days" / All time).
+   */
   async getPastRecordings(input: LiveSessionPaginationInput): Promise<PaginatedLiveSessionsResponse> {
-    const { page, limit } = input;
+    const { page, limit, daysAgo } = input;
     const skip = (page - 1) * limit;
 
-    const [sessions, total] = await this.sessionRepo
+    const qb = this.sessionRepo
       .createQueryBuilder('s')
       .leftJoinAndSelect('s.host', 'host')
       .leftJoinAndSelect('host.profile', 'profile')
-      .where('s.status = :status', { status: LiveSessionStatus.ENDED })
-      // Show all ended sessions; recordingUrl will be null until the
-      // IVS recording webhook fires, frontend can show a "processing" state.
+      .where('s.status = :status', { status: LiveSessionStatus.ENDED });
+
+    if (daysAgo && daysAgo > 0) {
+      const since = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000);
+      qb.andWhere('s.endedAt >= :since', { since });
+    }
+
+    const [sessions, total] = await qb
       .orderBy('s.endedAt', 'DESC')
       .skip(skip)
       .take(limit)
@@ -158,7 +160,7 @@ export class LiveSessionsService {
   async getMyRegistrations(userId: string): Promise<LiveSession[]> {
     const attendees = await this.attendeeRepo.find({
       where: { userId },
-      relations: ['session'],
+      relations: ['session', 'session.host', 'session.host.profile'],
     });
     return attendees.map((a) => a.session);
   }
@@ -255,18 +257,14 @@ export class LiveSessionsService {
     const session = await this.findSessionOrFail(input.id);
     this.assertIsHost(session, userId);
 
-    if (session.status !== LiveSessionStatus.SCHEDULED) {
-      throw new BadRequestException('Cannot edit a session that is live or ended');
-    }
-
-    if (input.title) session.title = input.title;
+    if (input.title !== undefined) session.title = input.title;
     if (input.description !== undefined) session.description = input.description;
-    if (input.scheduledAt) {
-      const scheduledAt = new Date(input.scheduledAt);
-      if (scheduledAt <= new Date()) {
+    if (input.scheduledAt !== undefined) {
+      const newDate = new Date(input.scheduledAt);
+      if (newDate <= new Date()) {
         throw new BadRequestException('Scheduled time must be in the future');
       }
-      session.scheduledAt = scheduledAt;
+      session.scheduledAt = newDate;
     }
 
     return this.sessionRepo.save(session);
@@ -284,22 +282,24 @@ export class LiveSessionsService {
     session.startedAt = new Date();
     const saved = await this.sessionRepo.save(session);
 
-    // Email all registered attendees that the session is live
+    // Email all registered attendees that the session is live.
+    // Failures are swallowed so a Resend hiccup doesn't block goLive.
     const attendees = await this.attendeeRepo.find({
       where: { sessionId },
       relations: ['user', 'user.profile'],
     });
 
-    const sessionUrl = `${process.env.FRONTEND_URL}/live/${sessionId}`;
+    const sessionUrl = `${process.env.FRONTEND_URL}/live-sessions/${sessionId}`;
     for (const attendee of attendees) {
-      await this.liveSessionMail.sendGoLive(
-        attendee.user.email,
-        attendee.user.profile?.firstName || '',
-        session.title,
-        sessionUrl,
-      );
+      this.liveSessionMail
+        .sendGoLive(
+          attendee.user.email,
+          attendee.user.profile?.firstName || '',
+          session.title,
+          sessionUrl,
+        )
+        .catch(() => null);
 
-      // In-app notification — fires even if email fails
       this.notificationService
         .create(
           attendee.userId,
@@ -385,16 +385,10 @@ export class LiveSessionsService {
       }),
     );
 
-    const sessionUrl = `${process.env.FRONTEND_URL}/live/${sessionId}`;
-    await this.liveSessionMail.sendReminder(
-      user.email,
-      user.profile?.firstName || '',
-      session.title,
-      session.scheduledAt,
-      sessionUrl,
-    );
-
-    await this.sessionRepo.increment({ id: sessionId }, 'viewerCount', 1);
+    // NOTE: The "session about to start" email (image 3) is NOT sent here.
+    // It belongs on a BullMQ delayed job firing at scheduledAt - 10min, fanning
+    // out to all attendees registered at that point. The "we're live now"
+    // email (image 2) still fires from goLive(). See queue plan.
 
     return { success: true, message: 'You are registered for this session' };
   }
@@ -409,7 +403,6 @@ export class LiveSessionsService {
     }
 
     await this.attendeeRepo.remove(attendee);
-    await this.sessionRepo.decrement({ id: sessionId }, 'viewerCount', 1);
 
     return { success: true, message: 'You have unregistered from this session' };
   }
@@ -429,15 +422,26 @@ export class LiveSessionsService {
       );
     }
 
-    const resource = this.resourceRepo.create({
-      title: input.title,
-      url: input.url,
-      type: ResourceType.LINK,
-      session,
-      sessionId: session.id,
-    });
+    const resource = await this.resourceRepo.save(
+      this.resourceRepo.create({
+        title: input.title,
+        url: input.url,
+        type: ResourceType.LINK,
+        session,
+        sessionId: session.id,
+      }),
+    );
 
-    return this.resourceRepo.save(resource);
+    // Push a SYSTEM message into the live chat so attendees see
+    // "📎 Host shared: <title>" in real time. Ephemeral by design —
+    // the resource itself is persisted in the resources panel.
+    this.chatGateway.broadcastResourceShared(
+      session.id,
+      resource.title,
+      resource.url,
+    );
+
+    return resource;
   }
 
   async removeResource(resourceId: string, userId: string): Promise<MessageResponse> {
@@ -448,6 +452,13 @@ export class LiveSessionsService {
 
     if (!resource) throw new NotFoundException('Resource not found');
     this.assertIsHost(resource.session, userId);
+
+    // If it's a file, also remove from S3.
+    if (resource.type === ResourceType.FILE && resource.publicId) {
+      await this.s3Service
+        .deleteFile(resource.publicId, 'raw')
+        .catch(() => null);
+    }
 
     await this.resourceRepo.remove(resource);
     return { success: true, message: 'Resource removed' };
@@ -486,29 +497,40 @@ export class LiveSessionsService {
 
     const result = await this.s3Service.uploadResource(file);
 
-    const resource = this.resourceRepo.create({
-      title,
-      url: result.secure_url,
-      type: ResourceType.FILE,
-      session,
-      sessionId: session.id,
-    });
+    const resource = await this.resourceRepo.save(
+      this.resourceRepo.create({
+        title,
+        url: result.secure_url,
+        type: ResourceType.FILE,
+        publicId: result.public_id,
+        fileSize: file.size,
+        session,
+        sessionId: session.id,
+      }),
+    );
 
-    return this.resourceRepo.save(resource);
+    // Same broadcast contract as link sharing — only fires while live,
+    // because uploadSessionFile is gated by host auth in the controller
+    // and resources are surfaced live.
+    if (session.status === LiveSessionStatus.LIVE) {
+      this.chatGateway.broadcastResourceShared(
+        session.id,
+        resource.title,
+        resource.url,
+      );
+    }
+
+    return resource;
   }
 
   // ─── Called by webhook handler ────────────────────────────────────────────────
 
-  /**
-   * Called by the IVS recording webhook when a recording is available in S3.
-   * Finds the session by its IVS channel ARN and stores the recording URL.
-   */
   async setRecordingUrl(channelArn: string, recordingUrl: string): Promise<void> {
     const session = await this.sessionRepo.findOne({
       where: { ivsChannelArn: channelArn },
     });
 
-    if (!session) return; // Not our session — ignore
+    if (!session) return;
 
     session.recordingUrl = recordingUrl;
     if (session.status !== LiveSessionStatus.ENDED) {

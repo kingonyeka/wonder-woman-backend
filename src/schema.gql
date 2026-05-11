@@ -422,6 +422,7 @@ type LiveSession {
 }
 
 input LiveSessionPaginationInput {
+  daysAgo: Int
   limit: Int! = 12
   page: Int! = 1
 }

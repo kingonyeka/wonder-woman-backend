@@ -15,6 +15,7 @@ import { MailModule } from '../../infrastructure/mail/mail.module';
 import { AuthModule } from '../auth/auth.module';
 import { S3Module } from '../../infrastructure/s3/s3.module';
 import { NotificationSettingsModule } from '../notifications/notification.settings.module';
+import { ChatModule } from '../chat/chat.module';
 
 @Module({
   imports: [
@@ -25,6 +26,9 @@ import { NotificationSettingsModule } from '../notifications/notification.settin
     AuthModule,
     S3Module,
     NotificationSettingsModule,
+    // ChatModule exports LiveSessionGateway so the service can broadcast
+    // resource-share messages into the live chat room.
+    ChatModule,
   ],
   providers: [LiveSessionsService, LiveSessionsResolver],
   controllers: [LiveSessionController],
